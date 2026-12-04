@@ -26,10 +26,30 @@ class SimpleYawObstacleAvoider(Node):
         self.yaw_tolerance = 0.05
         self.rotation_angle = math.pi / 6
 
+        self.progress_position = (0.0, 0.0)
+        self.progress_time = None
+        self.current_time = None
+        self.recovery_start = 0.0
+
     def odom_callback(self, msg: Odometry):
         q = msg.pose.pose.orientation
         quat = [q.x, q.y, q.z, q.w]
         _, _, self.current_yaw = euler_from_quaternion(quat)
+        self.current_time = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+
+        if self.state == "STUCK":
+            return
+
+        position = msg.pose.pose.position
+        dx = position.x - self.progress_position[0]
+        dy = position.y - self.progress_position[1]
+
+        if self.progress_time is None or dx * dx + dy * dy >= 0.05 ** 2:
+            self.progress_position = (position.x, position.y)
+            self.progress_time = self.current_time
+        elif self.current_time - self.progress_time >= 5.0:
+            self.state = "STUCK"
+            self.recovery_start = self.current_time
 
     def scan_callback(self, scan: LaserScan):
         left_vals = [distance for distance in scan.ranges[:31] if math.isfinite(distance)]
@@ -43,7 +63,23 @@ class SimpleYawObstacleAvoider(Node):
 
         ts = TwistStamped()
 
-        if self.state == "TURN":
+        if self.current_time is None:
+            self.cmd_pub.publish(ts)
+            return
+
+        if self.state == "STUCK":
+            rear_vals = [distance for distance in scan.ranges[150:211] if math.isfinite(distance)]
+            rear_min = min(rear_vals) if rear_vals else 0.0
+
+            if self.current_time - self.recovery_start < 1.0 and rear_min > self.front_threshold:
+                ts.twist.linear.x = -self.linear_speed / 2
+            else:
+                turn_dir = 1 if left_avg > right_avg else -1
+                self.target_yaw = self.normalize_angle(self.current_yaw + turn_dir * math.pi / 2)
+                self.state = "TURN"
+                self.progress_time = None  # 탈출 회전에 시간을 주기 위해 정체 기준을 초기화함
+
+        elif self.state == "TURN":
             angle_diff = self.normalize_angle(self.target_yaw - self.current_yaw)
 
             if abs(angle_diff) > self.yaw_tolerance:
@@ -65,7 +101,7 @@ class SimpleYawObstacleAvoider(Node):
                 ts.twist.linear.x = 0.0
                 ts.twist.angular.z = self.angular_speed * turn_dir
 
-        self.cmd_pub.publish(ts)  # 값이 설정된 TwistStamped 메세지를 Publish
+        self.cmd_pub.publish(ts)
 
     def normalize_angle(self, angle):
         return math.atan2(math.sin(angle), math.cos(angle))
