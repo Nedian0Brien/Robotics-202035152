@@ -13,3 +13,6 @@ __pycache__/
 build/
 install/
 log/
+
+# 에이전트 작업 기록
+.sitrep/
