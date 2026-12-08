@@ -58,3 +58,15 @@ export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
 - 강의 원본 `수업가이드.ipynb`의 패키지 설치 목록
 - [ROS2 Jazzy와 Gazebo Harmonic 호환 조합](https://gazebosim.org/docs/harmonic/ros_installation/)
 - [Docker의 CPU 아키텍처별 이미지와 빌드](https://docs.docker.com/build/building/multi-platform/)
+
+## UTM 검증 상태 (2026-12-09)
+
+Ubuntu 24.04 ARM64와 Xfce 데스크톱 설치, 프로젝트 소스 이전을 마쳤다. ROS2는 VM에 아직 설치하지 않았다.
+
+- VM: `/Users/Shared/AgentWorkspace/work/robotics-vm/Robotics-Jazzy.utm` (6코어, RAM 8GB, 가상 디스크 64GB).
+- 기본 Metal 경로는 VirGL 하드웨어 가속을 제공하지만 OpenGL 2.1로 Gazebo Ogre2 요구사항을 충족하지 못했다.
+- Apple Core OpenGL 경로는 UTM 5.0.8과 별도 설치한 5.0.9에서 기동 오류가 났다.
+- Vulkan/Zink 검증은 미완료다. 설치된 ICD 파일명은 `virtio_icd.json`이며 최초 검증은 다른 파일명을 지정했다.
+- `dev/install-ros.sh`는 새 Ubuntu용 ROS2 설치 스크립트다. 셸 문법만 확인했으며 VM 실행 검증은 남아 있다.
+
+UTM 전환은 검증 중이다. 기존 Docker 구성과 데이터는 보존했다.
