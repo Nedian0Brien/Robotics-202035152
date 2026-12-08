@@ -61,12 +61,11 @@ export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
 
 ## UTM 검증 상태 (2026-12-09)
 
-Ubuntu 24.04 ARM64와 Xfce 데스크톱 설치, 프로젝트 소스 이전을 마쳤다. ROS2는 VM에 아직 설치하지 않았다.
+Ubuntu 24.04 ARM64 VM에 Xfce 데스크톱, ROS2 Jazzy(`dev/install-ros.sh`)를 설치하고 `261206` 패키지 빌드까지 확인했다. Gazebo GUI는 아래 이유로 실행되지 않는다. 개발 환경은 Docker 구성을 유지한다.
 
-- VM: `/Users/Shared/AgentWorkspace/work/robotics-vm/Robotics-Jazzy.utm` (6코어, RAM 8GB, 가상 디스크 64GB).
-- 기본 Metal 경로는 VirGL 하드웨어 가속을 제공하지만 OpenGL 2.1로 Gazebo Ogre2 요구사항을 충족하지 못했다.
-- Apple Core OpenGL 경로는 UTM 5.0.8과 별도 설치한 5.0.9에서 기동 오류가 났다.
-- Vulkan/Zink 검증은 미완료다. 설치된 ICD 파일명은 `virtio_icd.json`이며 최초 검증은 다른 파일명을 지정했다.
-- `dev/install-ros.sh`는 새 Ubuntu용 ROS2 설치 스크립트다. 셸 문법만 확인했으며 VM 실행 검증은 남아 있다.
-
-UTM 전환은 검증 중이다. 기존 Docker 구성과 데이터는 보존했다.
+- VM: `/Users/Shared/AgentWorkspace/work/robotics-vm/Robotics-Jazzy.utm` (UTM 5.0.9, 6코어, RAM 8GB, 디스크 64GB, 디스플레이 `virtio-gpu-gl-pci`).
+- VirGL(Metal): 하드웨어 가속이지만 OpenGL 2.1. Ogre2가 `OpenGL 3.3 is not supported`로 창 생성 실패.
+- Venus Vulkan: `Virtio-GPU Venus (Apple M4 Max)` 인식, `vkcube` 창 출력 성공. Zink OpenGL은 3.1까지이고 X11에서는 EGL 초기화 실패.
+- Gazebo Vulkan 백엔드(`--render-engine-api-backend vulkan`): ROS 배포 `RenderSystem_Vulkan.so`가 glslang 심볼을 찾지 못함. 정적 라이브러리로 만든 임시 공유 라이브러리를 미리 올리면 장치 생성 후 `Hlms::createDatablock`에서 GUI 비정상 종료.
+- 소프트웨어 렌더링(`LIBGL_ALWAYS_SOFTWARE=1`): llvmpipe는 OpenGL 4.5를 제공하지만, Ogre GL3Plus의 EGL 장치 초기화(`driCreateNewScreen3`)에서 GUI 비정상 종료. `/dev/dri`가 없는 Docker에서는 이 경로를 타지 않는다.
+- Apple Core OpenGL 경로는 UTM 5.0.8과 5.0.9 모두 셰이더 컴파일 오류로 VM 기동 실패.
