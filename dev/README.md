@@ -64,6 +64,7 @@ ros2 launch turtlebot3_gazebo turtlebot3_world.launch.py
 - `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`가 필요하다. 기본 Fast DDS에서는 `ros2 topic list`와 `topic hz`가 브리지 토픽을 찾지 못했다.
 - `libabseil`은 RoboStack의 `ros_gz_bridge` 빌드에 맞춰 `20260526`으로 고정했다. 최신 버전에서는 브리지가 `libabsl_hash.2605` 누락으로 종료된다.
 - 확인 결과(2026-12-09, M4 Max): TurtleBot3 월드 실시간 대비 0.95, `/scan` 4.9Hz, `/odom` 49Hz, 0.1m/s 전진 명령 후 TF 0.51m 이동.
+- Gazebo GUI와 RViz(`turtlebot3_gazebo/rviz/tb3_gazebo.rviz`)를 함께 띄워도 비정상 종료 없이 실시간 대비 0.95~1.0을 유지했다. RViz는 OpenGL 2.1로 실행된다. 창 화면은 아직 확인하지 못했다.
 
 ## 수업용 Linux 노트북으로 옮기기
 
