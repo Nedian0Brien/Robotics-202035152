@@ -34,6 +34,37 @@ ros2 launch turtlebot3_gazebo turtlebot3_world.launch.py
 
 다른 터미널에서 `rviz2`를 실행한다. 종료는 호스트에서 `docker compose -f dev/compose.yaml down`을 실행한다. 빌드 볼륨은 유지된다.
 
+## Mac 네이티브 (Apple Silicon)
+
+RoboStack(conda 기반 ROS 배포판)의 ROS2 Jazzy를 `pixi`로 설치한다. 시스템과 분리된 `dev/mac/.pixi/`에 설치되며 약 6GB를 사용한다. Gazebo가 맥 GPU로 직접 그린다.
+
+```bash
+brew install pixi
+cd dev/mac && pixi install
+```
+
+빌드:
+
+```bash
+mkdir -p ~/robot_navigation/colcon_ws && cd ~/robot_navigation/colcon_ws
+pixi run --manifest-path /path/to/Robotics-202035152/dev/mac/pixi.toml \
+    colcon build --symlink-install --base-paths /path/to/Robotics-202035152/261206
+```
+
+터미널마다 환경에 들어간 뒤 실행한다.
+
+```bash
+pixi shell --manifest-path /path/to/Robotics-202035152/dev/mac/pixi.toml
+source ~/robot_navigation/colcon_ws/install/setup.bash
+export TURTLEBOT3_MODEL=burger
+export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+ros2 launch turtlebot3_gazebo turtlebot3_world.launch.py
+```
+
+- `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`가 필요하다. 기본 Fast DDS에서는 `ros2 topic list`와 `topic hz`가 브리지 토픽을 찾지 못했다.
+- `libabseil`은 RoboStack의 `ros_gz_bridge` 빌드에 맞춰 `20260526`으로 고정했다. 최신 버전에서는 브리지가 `libabsl_hash.2605` 누락으로 종료된다.
+- 확인 결과(2026-12-09, M4 Max): TurtleBot3 월드 실시간 대비 0.95, `/scan` 4.9Hz, `/odom` 49Hz, 0.1m/s 전진 명령 후 TF 0.51m 이동.
+
 ## 수업용 Linux 노트북으로 옮기기
 
 수업 노트북에는 Ubuntu 24.04와 ROS2 Jazzy가 필요하다. 저장소의 소스 브랜치를 가져온다.

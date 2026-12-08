@@ -16,3 +16,6 @@ log/
 
 # 에이전트 작업 기록
 .sitrep/
+
+# 맥 pixi 환경
+.pixi/

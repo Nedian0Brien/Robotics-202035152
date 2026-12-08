@@ -1,0 +1,34 @@
+# 맥(Apple Silicon)용 ROS2 Jazzy 환경. 패키지 목록은 dev/install-deps.sh와 같음
+[workspace]
+name = "robotics-jazzy"
+channels = ["robostack-jazzy", "conda-forge"]
+platforms = [{ name = "osx-arm64-latest", subdir = "osx-arm64", macos = "14" }]
+
+[dependencies]
+python = "3.12.*"
+# ros_gz_bridge 빌드와 맞춘 abseil 버전
+libabseil = "20260526.*"
+compilers = "*"
+cmake = "*"
+pkg-config = "*"
+make = "*"
+ninja = "*"
+git = "*"
+rosdep = "*"
+colcon-common-extensions = "*"
+vcstool = "*"
+ros-jazzy-desktop = "*"
+ros-jazzy-tf2-ros = "*"
+ros-jazzy-tf2-tools = "*"
+ros-jazzy-tf-transformations = "*"
+ros-jazzy-rmw-cyclonedds-cpp = "*"
+ros-jazzy-turtlebot3-gazebo = "*"
+ros-jazzy-turtlebot3-description = "*"
+ros-jazzy-turtlebot3-teleop = "*"
+ros-jazzy-ros-gz = "*"
+ros-jazzy-rviz2 = "*"
+ros-jazzy-slam-toolbox = "*"
+ros-jazzy-navigation2 = "*"
+ros-jazzy-nav2-bringup = "*"
+ros-jazzy-robot-localization = "*"
+ros-jazzy-teleop-twist-keyboard = "*"
