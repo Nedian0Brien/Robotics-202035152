@@ -1,0 +1,78 @@
+<!--
+  nav_to.xml: Nav2 Jazzy navigate_to_pose_w_replanning_and_recovery.xml를 고친 트리
+  - 주행 부분(1Hz 재계획, 경로 추종, 각 단계 직후 costmap 비우기)은 원본 그대로 둠
+  - 복구를 어느 서버가 실패했는지로 나눔
+    경로 계획 실패(203 지도 밖, 205 장애물 안, 208 경로 없음): global costmap을 비워도 경로가 없으면
+      위치 추정이 틀린 것으로 보고 바로 전역 재측위함
+    경로 추종 실패(104·105·106 등): 장애물에 막힌 것으로 보고 비싸지 않은 것부터 차례로 시도함
+      1단계 local costmap을 비우고 0.3m 후진, 2단계 5초 기다린 뒤 local costmap 비우기, 3단계 전역 재측위
+  - 전역 재측위: 먼저 90도 돌아 움직일 수 있는지 확인하고, AMCL 입자를 지도 전체에 다시 뿌린 뒤
+    두 바퀴 돌아 수렴시키고 costmap을 모두 비움
+    장애물에 붙어 돌 수 없으면 입자를 뿌리지 않음(뿌리고 못 돌면 멀쩡한 위치 추정까지 잃기 때문)
+  - 재측위 없는 회전과 global costmap 비우기를 복구에서 뺌
+    위치가 틀렸을 때 생기는 가짜 장애물을 지워, 틀린 위치로 목표에 "도착"했다고 믿게 만들기 때문
+-->
+<root BTCPP_format="4" main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <RecoveryNode number_of_retries="6" name="NavigateRecovery">
+      <PipelineSequence name="NavigateWithReplanning">
+        <ControllerSelector selected_controller="{selected_controller}" default_controller="FollowPath" topic_name="controller_selector"/>
+        <PlannerSelector selected_planner="{selected_planner}" default_planner="GridBased" topic_name="planner_selector"/>
+        <RateController hz="1.0">
+          <RecoveryNode number_of_retries="1" name="ComputePathToPose">
+            <ComputePathToPose goal="{goal}" path="{path}" planner_id="{selected_planner}" error_code_id="{compute_path_error_code}"/>
+            <Sequence>
+              <WouldAPlannerRecoveryHelp error_code="{compute_path_error_code}"/>
+              <ClearEntireCostmap name="ClearGlobalCostmap-Context" service_name="global_costmap/clear_entirely_global_costmap"/>
+            </Sequence>
+          </RecoveryNode>
+        </RateController>
+        <RecoveryNode number_of_retries="1" name="FollowPath">
+          <FollowPath path="{path}" controller_id="{selected_controller}" error_code_id="{follow_path_error_code}"/>
+          <Sequence>
+            <WouldAControllerRecoveryHelp error_code="{follow_path_error_code}"/>
+            <ClearEntireCostmap name="ClearLocalCostmap-Context" service_name="local_costmap/clear_entirely_local_costmap"/>
+          </Sequence>
+        </RecoveryNode>
+      </PipelineSequence>
+      <Sequence name="RecoveryActions">
+        <Fallback name="IsRecoverable">
+          <WouldAControllerRecoveryHelp error_code="{follow_path_error_code}"/>
+          <WouldAPlannerRecoveryHelp error_code="{compute_path_error_code}"/>
+          <AreErrorCodesPresent name="IsStartInvalid" error_code="{compute_path_error_code}" error_codes_to_check="203;205"/>
+        </Fallback>
+        <ReactiveFallback name="RecoveryFallback">
+          <GoalUpdated/>
+          <Fallback name="ChooseRecovery">
+            <Sequence name="PlanningFailed">
+              <AreErrorCodesPresent name="IsLocalizationSuspect" error_code="{compute_path_error_code}" error_codes_to_check="203;205;208"/>
+              <SubTree ID="GlobalRelocalize" name="GlobalRelocalize-OnPlanFail" _autoremap="true"/>
+            </Sequence>
+            <RoundRobin name="ControlFailedLadder">
+              <Sequence name="Level1-BackOff">
+                <ClearEntireCostmap name="ClearLocalCostmap-L1" service_name="local_costmap/clear_entirely_local_costmap"/>
+                <BackUp backup_dist="0.30" backup_speed="0.15" error_code_id="{backup_code_id}"/>
+              </Sequence>
+              <Sequence name="Level2-WaitForPath">
+                <Wait wait_duration="5.0"/>
+                <ClearEntireCostmap name="ClearLocalCostmap-L2" service_name="local_costmap/clear_entirely_local_costmap"/>
+              </Sequence>
+              <SubTree ID="GlobalRelocalize" name="Level3-GlobalRelocalize" _autoremap="true"/>
+            </RoundRobin>
+          </Fallback>
+        </ReactiveFallback>
+      </Sequence>
+    </RecoveryNode>
+  </BehaviorTree>
+
+  <BehaviorTree ID="GlobalRelocalize">
+    <Sequence name="GlobalRelocalize">
+      <Spin name="CheckCanRotate" spin_dist="1.57" error_code_id="{spin_error_code}"/>
+      <ReinitializeGlobalLocalization service_name="reinitialize_global_localization"/>
+      <Spin name="SpinToConverge1" spin_dist="6.28" error_code_id="{spin_error_code}"/>
+      <Spin name="SpinToConverge2" spin_dist="6.28" error_code_id="{spin_error_code}"/>
+      <ClearEntireCostmap name="ClearLocalCostmap-Reloc" service_name="local_costmap/clear_entirely_local_costmap"/>
+      <ClearEntireCostmap name="ClearGlobalCostmap-Reloc" service_name="global_costmap/clear_entirely_global_costmap"/>
+    </Sequence>
+  </BehaviorTree>
+</root>
