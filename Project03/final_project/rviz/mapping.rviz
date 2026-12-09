@@ -1,14 +1,4 @@
-Panels:
-- Class: rviz_common/Displays
-  Help Height: 0
-  Name: Displays
-  Property Tree Widget:
-    Expanded:
-    - /Global Options1
-    - /TF1/Frames1
-    - /TF1/Tree1
-    Splitter Ratio: 0.5833333134651184
-  Tree Height: 287
+Panels: []
 Visualization Manager:
   Class: ''
   Displays:
@@ -203,17 +193,16 @@ Visualization Manager:
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Scale: 175
+      Scale: 178
       Target Frame: <Fixed Frame>
       Value: TopDownOrtho (rviz_default_plugins)
-      X: 1.9
-      Y: 0.4
+      X: 1.92
+      Y: 0.45
     Saved: null
 Window Geometry:
   Displays:
     collapsed: false
   Height: 1080
-  Hide Left Dock: true
   Hide Right Dock: true
   RealsenseCamera:
     collapsed: false
