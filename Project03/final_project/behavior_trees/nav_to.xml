@@ -1,11 +1,15 @@
 <!--
   nav_to.xml: Nav2 Jazzy navigate_to_pose_w_replanning_and_recovery.xml를 고친 트리
-  - 주행 부분(1Hz 재계획, 경로 추종, 각 단계 직후 costmap 비우기)은 원본 그대로 둠
+  - 주행 부분(1Hz 재계획, 경로 추종, 각 단계 직후 costmap 비우기)은 한 곳만 빼고 원본 그대로 둠
+    10초 동안 나아가지 못한 실패(105)는 local costmap만 비우고 다시 달리지 않고 바로 복구로 보냄
+    위치가 틀렸을 때 그대로 다시 달리면, 재측위가 잘 되는 출발점을 떠나 엉뚱한 곳으로 가기 때문
   - 복구를 어느 서버가 실패했는지로 나눔
     경로 계획 실패(203 지도 밖, 205 장애물 안, 208 경로 없음): global costmap을 비워도 경로가 없으면
       위치 추정이 틀린 것으로 보고 바로 전역 재측위함
-    경로 추종 실패(104·105·106 등): 장애물에 막힌 것으로 보고 비싸지 않은 것부터 차례로 시도함
-      1단계 local costmap을 비우고 0.3m 후진, 2단계 5초 기다린 뒤 local costmap 비우기, 3단계 전역 재측위
+    경로 추종 실패(103·105 등): 위치가 틀렸는지 장애물에 막혔는지 오류 코드로는 알 수 없어, 위치부터 다시 찾음
+      1단계 전역 재측위, 2단계 local costmap을 비우고 0.3m 후진, 3단계 5초 기다린 뒤 local costmap 비우기
+      장애물에 붙어 돌 수 없으면 1단계는 입자를 뿌리기 전에 실패하고 2단계로 넘어감
+    103(경로가 잘못됨)은 원본이 복구 없이 포기하던 코드라 복구 대상에 넣음
   - 전역 재측위: 먼저 90도 돌아 움직일 수 있는지 확인하고, AMCL 입자를 지도 전체에 다시 뿌린 뒤
     두 바퀴 돌아 수렴시키고 costmap을 모두 비움
     장애물에 붙어 돌 수 없으면 입자를 뿌리지 않음(뿌리고 못 돌면 멀쩡한 위치 추정까지 잃기 때문)
@@ -30,7 +34,7 @@
         <RecoveryNode number_of_retries="1" name="FollowPath">
           <FollowPath path="{path}" controller_id="{selected_controller}" error_code_id="{follow_path_error_code}"/>
           <Sequence>
-            <WouldAControllerRecoveryHelp error_code="{follow_path_error_code}"/>
+            <AreErrorCodesPresent name="IsLocalCostmapSuspect" error_code="{follow_path_error_code}" error_codes_to_check="100;104;106"/>
             <ClearEntireCostmap name="ClearLocalCostmap-Context" service_name="local_costmap/clear_entirely_local_costmap"/>
           </Sequence>
         </RecoveryNode>
@@ -40,6 +44,7 @@
           <WouldAControllerRecoveryHelp error_code="{follow_path_error_code}"/>
           <WouldAPlannerRecoveryHelp error_code="{compute_path_error_code}"/>
           <AreErrorCodesPresent name="IsStartInvalid" error_code="{compute_path_error_code}" error_codes_to_check="203;205"/>
+          <AreErrorCodesPresent name="IsPathInvalid" error_code="{follow_path_error_code}" error_codes_to_check="103"/>
         </Fallback>
         <ReactiveFallback name="RecoveryFallback">
           <GoalUpdated/>
@@ -49,15 +54,15 @@
               <SubTree ID="GlobalRelocalize" name="GlobalRelocalize-OnPlanFail" _autoremap="true"/>
             </Sequence>
             <RoundRobin name="ControlFailedLadder">
-              <Sequence name="Level1-BackOff">
-                <ClearEntireCostmap name="ClearLocalCostmap-L1" service_name="local_costmap/clear_entirely_local_costmap"/>
+              <SubTree ID="GlobalRelocalize" name="Level1-GlobalRelocalize" _autoremap="true"/>
+              <Sequence name="Level2-BackOff">
+                <ClearEntireCostmap name="ClearLocalCostmap-L2" service_name="local_costmap/clear_entirely_local_costmap"/>
                 <BackUp backup_dist="0.30" backup_speed="0.15" error_code_id="{backup_code_id}"/>
               </Sequence>
-              <Sequence name="Level2-WaitForPath">
+              <Sequence name="Level3-WaitForPath">
                 <Wait wait_duration="5.0"/>
-                <ClearEntireCostmap name="ClearLocalCostmap-L2" service_name="local_costmap/clear_entirely_local_costmap"/>
+                <ClearEntireCostmap name="ClearLocalCostmap-L3" service_name="local_costmap/clear_entirely_local_costmap"/>
               </Sequence>
-              <SubTree ID="GlobalRelocalize" name="Level3-GlobalRelocalize" _autoremap="true"/>
             </RoundRobin>
           </Fallback>
         </ReactiveFallback>
