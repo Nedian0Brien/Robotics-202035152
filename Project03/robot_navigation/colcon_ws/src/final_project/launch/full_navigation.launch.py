@@ -1,0 +1,72 @@
+import os
+
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.conditions import IfCondition
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+
+
+# RViz 설정은 패키지에 설치하지 않고 이 작업 공간 폴더에서 읽는다(README의 cp 단계 참고)
+WS_DIR = os.path.expanduser('~/robot_navigation/colcon_ws')
+
+
+def generate_launch_description():
+    launch_dir = os.path.join(get_package_share_directory('final_project'), 'launch')
+
+    # 1) micro-ROS Agent(UDP): ESP32와 ROS 2를 잇는 다리
+    #    - ESP32가 /scan, /odom을 보내고 /cmd_vel을 받음
+    agent = Node(
+        package='micro_ros_agent',
+        executable='micro_ros_agent',
+        arguments=['udp4', '--port', '8888'],
+        output='screen',
+        condition=IfCondition(LaunchConfiguration('agent')),
+    )
+
+    # 2) URDF -> static TF (base_footprint -> base_link -> base_scan 등)
+    robot_state_publisher = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(launch_dir, 'pcb_robot_state_publisher.launch.py'))
+    )
+
+    # 3) /odom -> dynamic TF (odom -> base_footprint)
+    odom_tf = Node(
+        package='final_project',
+        executable='odom_dynamic_tf',
+        output='screen',
+    )
+
+    # 4) Nav2 (AMCL + 저장한 지도, 또는 slam:=True로 맵핑)
+    nav2 = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(os.path.join(launch_dir, 'nav_bringup_final.launch.py')),
+        launch_arguments={
+            'map': LaunchConfiguration('map'),
+            'slam': LaunchConfiguration('slam'),
+            'bt': LaunchConfiguration('bt'),
+        }.items()
+    )
+
+    # 5) RViz
+    rviz = Node(
+        package='rviz2',
+        executable='rviz2',
+        arguments=['-d', os.path.join(WS_DIR, 'rviz', 'final_config.rviz')],
+        output='screen',
+        condition=IfCondition(LaunchConfiguration('rviz')),
+    )
+
+    return LaunchDescription([
+        DeclareLaunchArgument('map', default_value='final_map'),
+        DeclareLaunchArgument('slam', default_value='False'),
+        DeclareLaunchArgument('bt', default_value='nav_to'),
+        DeclareLaunchArgument('agent', default_value='true'),
+        DeclareLaunchArgument('rviz', default_value='true'),
+        agent,
+        robot_state_publisher,
+        odom_tf,
+        nav2,
+        rviz,
+    ])

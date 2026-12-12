@@ -6,6 +6,9 @@ from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch_ros.actions import Node
 
+# 지도·BT·RViz 설정·월드는 패키지에 설치하지 않고 이 작업 공간 폴더에서 읽는다(README의 cp 단계 참고)
+WS_DIR = os.path.expanduser('~/robot_navigation/colcon_ws')
+
 
 def generate_launch_description():
     pkg_dir = get_package_share_directory('final_project')
@@ -27,7 +30,7 @@ def generate_launch_description():
     rviz = Node(
         package='rviz2',
         executable='rviz2',
-        arguments=['-d', os.path.join(pkg_dir, 'rviz', 'mapping.rviz')],
+        arguments=['-d', os.path.join(WS_DIR, 'rviz', 'mapping.rviz')],
         parameters=[{'use_sim_time': True}],
         output='screen',
     )

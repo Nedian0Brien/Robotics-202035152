@@ -1,4 +1,4 @@
-image: custom_world.pgm
+image: custom_map.pgm
 mode: trinary
 resolution: 0.050
 origin: [-2.383, -2.378, 0]

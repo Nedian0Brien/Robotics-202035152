@@ -8,6 +8,9 @@ from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from nav2_common.launch import RewrittenYaml
 
+# 지도·BT·RViz 설정·월드는 패키지에 설치하지 않고 이 작업 공간 폴더에서 읽는다(README의 cp 단계 참고)
+WS_DIR = os.path.expanduser('~/robot_navigation/colcon_ws')
+
 
 def generate_launch_description():
     pkg_dir = get_package_share_directory('final_project')
@@ -23,7 +26,7 @@ def generate_launch_description():
     params_file = RewrittenYaml(
         source_file=PathJoinSubstitution([pkg_dir, 'config', [params, '.yaml']]),
         param_rewrites={'bt_navigator.ros__parameters.default_nav_to_pose_bt_xml':
-                        PathJoinSubstitution([pkg_dir, 'behavior_trees', [bt, '.xml']])},
+                        PathJoinSubstitution([WS_DIR, 'behavior_trees', [bt, '.xml']])},
         convert_types=True,
     )
 
@@ -37,7 +40,7 @@ def generate_launch_description():
     nav2 = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(bringup_dir, 'launch', 'bringup_launch.py')),
         launch_arguments={
-            'map': PathJoinSubstitution([pkg_dir, 'maps', [map_name, '.yaml']]),
+            'map': PathJoinSubstitution([WS_DIR, 'map', [map_name, '.yaml']]),
             'params_file': params_file,
             'use_sim_time': 'true',
             'autostart': 'true',
@@ -47,7 +50,7 @@ def generate_launch_description():
     rviz = Node(
         package='rviz2',
         executable='rviz2',
-        arguments=['-d', os.path.join(pkg_dir, 'rviz', 'navigation.rviz')],
+        arguments=['-d', os.path.join(WS_DIR, 'rviz', 'navigation.rviz')],
         parameters=[{'use_sim_time': True}],
         output='screen',
     )

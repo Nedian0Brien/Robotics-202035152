@@ -3,7 +3,7 @@
 <package format="3">
   <name>final_project</name>
   <version>0.0.0</version>
-  <description>최종 프로젝트 시뮬레이션 패키지 (장애물 회피 맵핑, narrow_world 자율주행, Behavior Tree)</description>
+  <description>최종 프로젝트 패키지 (장애물 회피 맵핑, narrow_world 자율주행, Behavior Tree, PCB 로봇 실물 자율주행)</description>
   <maintainer email="parkmj9260@gmail.com">edu28</maintainer>
   <license>Apache-2.0</license>
 
@@ -18,6 +18,14 @@
   <exec_depend>slam_toolbox</exec_depend>
   <exec_depend>nav2_bringup</exec_depend>
   <exec_depend>rviz2</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>nav2_common</exec_depend>
+
+  <test_depend>ament_copyright</test_depend>
+  <test_depend>ament_flake8</test_depend>
+  <test_depend>ament_pep257</test_depend>
+  <test_depend>python3-pytest</test_depend>
 
   <export>
     <build_type>ament_python</build_type>

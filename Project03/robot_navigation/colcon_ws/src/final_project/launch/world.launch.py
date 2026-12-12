@@ -7,6 +7,9 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 
+# 지도·BT·RViz 설정·월드는 패키지에 설치하지 않고 이 작업 공간 폴더에서 읽는다(README의 cp 단계 참고)
+WS_DIR = os.path.expanduser('~/robot_navigation/colcon_ws')
+
 
 def generate_launch_description():
     pkg_dir = get_package_share_directory('final_project')
@@ -19,7 +22,7 @@ def generate_launch_description():
     y_pose = LaunchConfiguration('y_pose')
     yaw = LaunchConfiguration('yaw')
 
-    world_file = PathJoinSubstitution([pkg_dir, 'worlds', [world, '.world']])
+    world_file = PathJoinSubstitution([WS_DIR, 'src', 'final_project', 'worlds', [world, '.world']])
     bridge_file = PathJoinSubstitution([pkg_dir, 'config', [bridge, '.yaml']])
     gui_file = PathJoinSubstitution([pkg_dir, 'config', ['gz_gui_', world, '.config']])
     model_file = os.path.join(pkg_dir, 'models', 'turtlebot3_burger', 'model.sdf')
