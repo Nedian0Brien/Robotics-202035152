@@ -1261,15 +1261,24 @@ void console_task(void *argument)
         if (uart_read_bytes(UART_NUM_0, &ch, 1, portMAX_DELAY) != 1) {
             continue;
         }
+        // 입력한 글자를 되돌려 보여 준다 (모니터는 로컬 에코를 하지 않음)
         if (ch == '\r' || ch == '\n') {
             if (length > 0) {
+                uart_write_bytes(UART_NUM_0, "\r\n", 2);
                 line[length] = '\0';
                 length = 0;
                 handle_console_line(line);
             }
         }
-        else if (length < sizeof(line) - 1) {
+        else if (ch == '\b' || ch == 0x7f) {
+            if (length > 0) {
+                length--;
+                uart_write_bytes(UART_NUM_0, "\b \b", 3);
+            }
+        }
+        else if (ch >= 0x20 && ch < 0x7f && length < sizeof(line) - 1) {
             line[length++] = static_cast<char>(ch);
+            uart_write_bytes(UART_NUM_0, &ch, 1);
         }
     }
 }

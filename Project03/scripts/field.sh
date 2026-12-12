@@ -24,8 +24,17 @@ BACKUP=$HOME/robot_navigation/backups/field-$STAMP
 say() { printf '\n== %s\n' "$*"; }
 die() { printf '\n!! %s\n' "$*" >&2; exit 1; }
 
-# ROS 명령은 사용자 .bashrc 환경(ROS_DOMAIN_ID, RMW, micro_ros_agent 경로)에서 실행
-ros() { bash -ic "source '$WS/install/setup.bash' 2>/dev/null; $*" 2> >(grep -v 'no job control' >&2); }
+# ROS 명령은 이 스크립트를 실행한 터미널의 환경(.bashrc의 ROS_DOMAIN_ID, RMW, PATH)을 그대로 쓴다.
+# SSH로 돌릴 때는 바깥에서 한 번만 감싼다: ssh -t edu 'bash -ic "~/Robotics-202035152/Project03/scripts/field.sh sync"'
+ros_env() {
+    [ -n "${ROS_DISTRO:-}" ] || die "ROS 환경이 없음. ROS를 설정한 터미널(.bashrc)에서 실행"
+    if [ -f "$WS/install/setup.bash" ]; then
+        set +u
+        # shellcheck disable=SC1091
+        source "$WS/install/setup.bash"
+        set -u
+    fi
+}
 
 # ESP-IDF는 ROS 변수가 없는 깨끗한 환경에서 실행 (수업의 idfsh와 같은 이유)
 idf() {
@@ -60,7 +69,7 @@ copy_in() {
     echo "  $to"
 }
 
-agent_ip() { grep -E '^CONFIG_MICRO_ROS_AGENT_IP=' "$FW/sdkconfig" | cut -d'"' -f2; }
+agent_ip() { grep -E '^CONFIG_MICRO_ROS_AGENT_IP=' "$FW/sdkconfig" | cut -d'"' -f2 || true; }
 my_ip() { hostname -I 2>/dev/null | awk '{print $1}'; }
 
 
@@ -96,10 +105,13 @@ cmd_sync() {
     done
 
     say "colcon build"
-    ros "cd '$WS' && colcon build --symlink-install --packages-select final_project"
+    ros_env
+    (cd "$WS" && colcon build --symlink-install --packages-select final_project)
+    ros_env
 
     say "확인"
-    ros "ros2 pkg prefix micro_ros_agent >/dev/null && echo '  micro_ros_agent 있음' || echo '  !! micro_ros_agent 없음'"
+    if ros2 pkg prefix micro_ros_agent >/dev/null 2>&1; then echo "  micro_ros_agent 있음"; else echo "  !! micro_ros_agent 없음"; fi
+    ros2 pkg prefix final_project >/dev/null 2>&1 && echo "  final_project 빌드됨" || echo "  !! final_project를 찾지 못함"
     [ -f "$WS/map/final_map.yaml" ] && echo "  final_map 있음" || echo "  final_map 없음: field.sh map 후 field.sh savemap"
 }
 
@@ -123,6 +135,12 @@ cmd_flash() {
     for f in main.cpp calib.h CMakeLists.txt; do
         copy_in "$SRC/firmware/esp32/main/$f" "$FW/main/$f"
     done
+
+    local console
+    console=$(grep -E '^CONFIG_ESP_CONSOLE_UART_NUM=' "$FW/sdkconfig" | cut -d= -f2 || true)
+    if [ "$console" != "0" ]; then
+        echo "  !! 콘솔이 UART0이 아님(CONFIG_ESP_CONSOLE_UART_NUM=${console:-없음}). 보정 명령을 받지 못함"
+    fi
 
     local aip mip
     aip=$(agent_ip)
@@ -150,7 +168,7 @@ cmd_monitor() {
   sign FL|RL|FR|RR 1|-1   손으로 앞으로 밀었을 때 count가 줄면 -1
   motor L|R 1|-1          앞으로 가라는데 그쪽 바퀴가 뒤로 돌면 -1
   front 0-359             RViz에서 앞 물체가 앞에 찍히도록 LiDAR 정면 각도
-  yaw 0.5-1.5             제자리 한 바퀴 실제 회전 / 로그 turn 값 비율을 곱함
+  yaw 0.5-1.5             제자리 한 바퀴 뒤 새 값 = 지금 yaw × (로그 turn ÷ 실제 회전각)
   deadband 0-150          저속에서 바퀴가 안 돌면 올림
   kp / ki                 속도 PI 게인
   save                    지금 값을 보드에 저장 (재부팅 뒤 유지)
@@ -162,10 +180,11 @@ EOF
 
 
 cmd_check() {
+    ros_env
     local started=""
     if ! pgrep -f "micro_ros_agent udp4" >/dev/null; then
         say "Agent 시작 (UDP 8888)"
-        setsid bash -ic "ros2 run micro_ros_agent micro_ros_agent udp4 --port 8888" > /tmp/field_agent.log 2>&1 &
+        setsid ros2 run micro_ros_agent micro_ros_agent udp4 --port 8888 > /tmp/field_agent.log 2>&1 < /dev/null &
         started=$!
         echo "  로그: /tmp/field_agent.log. 보드가 이미 켜져 있었다면 리셋 버튼을 누름"
     fi
@@ -173,7 +192,9 @@ cmd_check() {
     say "/scan, /odom 기다리는 중 (최대 40초)"
     local ok=""
     for _ in $(seq 1 20); do
-        if ros "ros2 topic list" 2>/dev/null | grep -q '^/odom$' && ros "ros2 topic list" 2>/dev/null | grep -q '^/scan$'; then
+        local topics
+        topics=$(ros2 topic list 2>/dev/null || true)
+        if grep -q '^/odom$' <<<"$topics" && grep -q '^/scan$' <<<"$topics"; then
             ok=1
             break
         fi
@@ -183,9 +204,9 @@ cmd_check() {
         echo "  !! 토픽이 안 보임. Agent 로그와 보드 Wi-Fi·Agent IP(field.sh monitor)를 확인"
     else
         say "주기 (각 6초)"
-        ros "timeout 6 ros2 topic hz /scan" 2>/dev/null | grep -E 'average rate' | tail -1 | sed 's/^/  \/scan /' || true
-        ros "timeout 6 ros2 topic hz /odom" 2>/dev/null | grep -E 'average rate' | tail -1 | sed 's/^/  \/odom /' || true
-        ros "timeout 4 ros2 topic echo --once /odom" 2>/dev/null | sed -n '/position:/,/orientation:/p' | sed 's/^/  /' || true
+        timeout 6 ros2 topic hz /scan 2>/dev/null | grep -E 'average rate' | tail -1 | sed 's/^/  \/scan /' || true
+        timeout 6 ros2 topic hz /odom 2>/dev/null | grep -E 'average rate' | tail -1 | sed 's/^/  \/odom /' || true
+        timeout 4 ros2 topic echo --once /odom 2>/dev/null | sed -n '/position:/,/orientation:/p' | sed 's/^/  /' || true
     fi
 
     if [ -n "$started" ]; then
@@ -197,7 +218,8 @@ cmd_check() {
 
 cmd_map() {
     say "맵핑: RViz에서 로봇을 움직여 지도를 채운 뒤 다른 터미널에서 field.sh savemap"
-    ros "ros2 launch final_project full_navigation.launch.py slam:=True"
+    ros_env
+    ros2 launch final_project full_navigation.launch.py slam:=True
 }
 
 
@@ -205,7 +227,8 @@ cmd_savemap() {
     mkdir -p "$WS/map"
     local f
     for f in "$WS/map/final_map.yaml" "$WS/map/final_map.pgm"; do backup "$f"; done
-    ros "ros2 run nav2_map_server map_saver_cli -f '$WS/map/final_map'"
+    ros_env
+    ros2 run nav2_map_server map_saver_cli -f "$WS/map/final_map"
     if [ -d "$SRC/colcon_ws/map" ]; then
         cp "$WS/map/final_map.yaml" "$WS/map/final_map.pgm" "$SRC/colcon_ws/map/"
         echo "저장소 사본에도 복사: $SRC/colcon_ws/map/final_map.{yaml,pgm}"
@@ -216,7 +239,8 @@ cmd_savemap() {
 cmd_nav() {
     [ -f "$WS/map/final_map.yaml" ] || die "final_map이 없음. field.sh map 후 field.sh savemap"
     say "자율주행: RViz에서 2D Pose Estimate로 초기 위치를 준 뒤 Nav2 Goal"
-    ros "ros2 launch final_project full_navigation.launch.py"
+    ros_env
+    ros2 launch final_project full_navigation.launch.py
 }
 
 
