@@ -15,6 +15,9 @@
 #include "driver/gpio.h"
 #include "driver/ledc.h"
 #include "driver/uart.h"
+#include "driver/uart_vfs.h"
+#include "nvs.h"
+#include "nvs_flash.h"
 
 #include <uros_network_interfaces.h>
 
@@ -27,6 +30,8 @@
 #include <sensor_msgs/msg/laser_scan.h>
 
 #include <rmw_microros/rmw_microros.h>
+
+#include "calib.h"
 
 
 /*
@@ -44,6 +49,10 @@
  *   micro_ros_task (우선순위 5, Kconfig 기본값)
  *     - rcl/rclc 호출은 이 task에서만 한다 (rclc는 여러 task에서 동시에 부르면 안전하지 않음)
  *     - /scan, /odom publish, /cmd_vel subscribe
+ *
+ *   console_task   (우선순위 2, USB 시리얼 수신 대기)
+ *     - idf.py monitor에서 입력한 보정 명령(calib.h)을 받아 다시 빌드하지 않고 값을 바꿈
+ *     - save로 NVS에 저장하면 재부팅 뒤에도 유지
  *
  * task 사이의 데이터는 FreeRTOS mutex로 보호한 공유 변수로 주고받는다.
  * encoder ISR과 control_task 사이는 spinlock(portMUX) critical section으로 보호한다.
@@ -94,8 +103,7 @@ constexpr float TRACK_WIDTH = 0.145f;     // 좌우 바퀴 간격 L = 14.5 cm
 
 // 4륜 skid-steer는 회전할 때 바퀴가 옆으로 미끄러져
 // 실제 회전량이 (dR - dL) / L보다 작다.
-// 제자리 360도 회전 시험으로 보정한다 (1.0 = 보정 없음).
-constexpr float YAW_SCALE = 1.0f;
+// 제자리 360도 회전 시험으로 보정한다: calib.yaw_scale (calib.h, 시리얼 명령 yaw)
 
 // encoder 해상도: 바퀴 한 바퀴당 2083 pulse, 4X 디코딩이면 4배
 constexpr int PULSE_PER_REV = 2083;
@@ -117,13 +125,11 @@ constexpr int MOTOR_MAX_PWM = 180;                    // 8 bit PWM 상한 (강�
 // feedforward: 강사 teleop 코드는 0.30 m/s를 PWM 180으로 보냄 -> 1 m/s당 600
 constexpr float FF_PWM_PER_MPS = MOTOR_MAX_PWM / MAX_WHEEL_SPEED;
 
-// 정지 마찰을 넘기 위한 최소 PWM (바닥에서 시험해 조정)
-constexpr int PWM_DEADBAND = 0;
+// 정지 마찰을 넘기 위한 최소 PWM과 속도 PI 게인은 calib.h의 Calib에 있고
+// 시리얼 명령 deadband, kp, ki로 바닥에서 시험하며 조정한다.
 
-// 측정 속도로 PWM을 보정하는 PI 게인 (false면 feedforward만 사용)
+// 측정 속도로 PWM을 보정할지 (false면 feedforward만 사용)
 constexpr bool USE_SPEED_FEEDBACK = true;
-constexpr float SPEED_KP = 300.0f;   // 속도 오차 1 m/s당 PWM
-constexpr float SPEED_KI = 600.0f;   // 누적 오차(m)당 PWM
 constexpr float SPEED_I_LIMIT = 0.10f;
 
 // cmd_vel이 끊기면 정지
@@ -153,9 +159,9 @@ constexpr int LIDAR_BAUD = 230400;
 
 constexpr int SCAN_SIZE = 360;               // 1도 간격
 
-// LiDAR 장착 방향: LiDAR 각도 180도가 로봇 앞쪽, 각도는 시계 방향으로 증가
+// LiDAR 장착 방향: 기본은 LiDAR 각도 180도가 로봇 앞쪽, 각도는 시계 방향으로 증가
 // (강사 lidar_check 코드: Front 180, Right 270, Back 0, Left 90)
-constexpr int LIDAR_FRONT_DEG = 180;
+// 실제 장착이 다르면 시리얼 명령 front로 바꾼다 (calib.lidar_front_deg)
 
 constexpr float SCAN_RANGE_MIN = 0.02f;      // m
 constexpr float SCAN_RANGE_MAX = 12.0f;      // m
@@ -167,6 +173,8 @@ constexpr float SCAN_RANGE_MAX = 12.0f;      // m
 
 constexpr int CONTROL_TASK_PRIO = 7;
 constexpr int LIDAR_TASK_PRIO = 6;
+constexpr int CONSOLE_TASK_PRIO = 2;
+constexpr uint32_t CONSOLE_TASK_STACK = 4096;
 constexpr uint32_t CONTROL_TASK_STACK = 6144;   // float printf 로그를 쓰므로 여유를 둠
 constexpr uint32_t LIDAR_TASK_STACK = 4096;
 constexpr BaseType_t SENSOR_CORE = 1;        // Wi-Fi는 core 0에서 돌므로 센서·제어는 core 1
@@ -331,14 +339,12 @@ inline void twist_to_wheel_speeds(
 /**
  * @brief 바퀴 하나의 encoder 상태.
  *
- * sign: 바퀴를 앞으로 굴렸을 때 count가 늘어나면 +1, 줄어들면 -1.
- *       좌우 모터가 거울처럼 달려 있어 한쪽은 -1일 수 있으므로
- *       손으로 로봇을 앞으로 밀어 보고 정한다.
+ * 방향 부호는 calib.wheel_sign에 있다. 좌우 모터가 거울처럼 달려 있어
+ * 한쪽은 -1일 수 있으므로 손으로 로봇을 앞으로 밀어 보고 시리얼 명령 sign으로 정한다.
  */
 struct Wheel {
     gpio_num_t pin_a;
     gpio_num_t pin_b;
-    int8_t sign;
     volatile int32_t count;
     volatile uint8_t previous_state;
 };
@@ -346,10 +352,10 @@ struct Wheel {
 enum WheelIndex { FL = 0, RL = 1, FR = 2, RR = 3, WHEEL_COUNT = 4 };
 
 Wheel wheels[WHEEL_COUNT] = {
-    {static_cast<gpio_num_t>(FL_ENC_A), static_cast<gpio_num_t>(FL_ENC_B), +1, 0, 0},
-    {static_cast<gpio_num_t>(RL_ENC_A), static_cast<gpio_num_t>(RL_ENC_B), +1, 0, 0},
-    {static_cast<gpio_num_t>(FR_ENC_A), static_cast<gpio_num_t>(FR_ENC_B), +1, 0, 0},
-    {static_cast<gpio_num_t>(RR_ENC_A), static_cast<gpio_num_t>(RR_ENC_B), +1, 0, 0},
+    {static_cast<gpio_num_t>(FL_ENC_A), static_cast<gpio_num_t>(FL_ENC_B), 0, 0},
+    {static_cast<gpio_num_t>(RL_ENC_A), static_cast<gpio_num_t>(RL_ENC_B), 0, 0},
+    {static_cast<gpio_num_t>(FR_ENC_A), static_cast<gpio_num_t>(FR_ENC_B), 0, 0},
+    {static_cast<gpio_num_t>(RR_ENC_A), static_cast<gpio_num_t>(RR_ENC_B), 0, 0},
 };
 
 // ISR과 control_task가 count를 함께 쓰므로 spinlock으로 보호
@@ -541,6 +547,75 @@ SemaphoreHandle_t scan_mutex;
 
 
 // ===================================================================
+// 보정값 (calib.h): console_task가 쓰고 control_task·micro_ros_task가 읽음
+// ===================================================================
+
+Calib calib = CALIB_DEFAULT;
+portMUX_TYPE calib_mux = portMUX_INITIALIZER_UNLOCKED;
+volatile bool pose_reset_request = false;
+
+constexpr char CALIB_NVS_NAMESPACE[] = "calib";
+constexpr char CALIB_NVS_KEY[] = "v1";
+
+
+Calib calib_snapshot()
+{
+    portENTER_CRITICAL(&calib_mux);
+    Calib copy = calib;
+    portEXIT_CRITICAL(&calib_mux);
+    return copy;
+}
+
+
+void calib_store(const Calib &value)
+{
+    portENTER_CRITICAL(&calib_mux);
+    calib = value;
+    portEXIT_CRITICAL(&calib_mux);
+}
+
+
+/**
+ * @brief NVS에 저장한 보정값을 읽는다. 없거나 크기가 다르면 기본값을 쓴다.
+ */
+void calib_load()
+{
+    nvs_handle_t handle;
+    Calib stored = CALIB_DEFAULT;
+    size_t size = sizeof(stored);
+    bool loaded = false;
+    if (nvs_open(CALIB_NVS_NAMESPACE, NVS_READONLY, &handle) == ESP_OK) {
+        loaded = nvs_get_blob(handle, CALIB_NVS_KEY, &stored, &size) == ESP_OK && size == sizeof(stored);
+        nvs_close(handle);
+    }
+    calib_store(loaded ? stored : CALIB_DEFAULT);
+
+    char text[200];
+    format_calib(calib_snapshot(), text, sizeof(text));
+    ESP_LOGI(TAG, "calib %s: %s", loaded ? "loaded" : "default", text);
+}
+
+
+esp_err_t calib_save(const Calib &value, bool erase)
+{
+    nvs_handle_t handle;
+    esp_err_t err = nvs_open(CALIB_NVS_NAMESPACE, NVS_READWRITE, &handle);
+    if (err != ESP_OK) {
+        return err;
+    }
+    err = erase ? nvs_erase_key(handle, CALIB_NVS_KEY) : nvs_set_blob(handle, CALIB_NVS_KEY, &value, sizeof(value));
+    if (err == ESP_ERR_NVS_NOT_FOUND) {
+        err = ESP_OK;
+    }
+    if (err == ESP_OK) {
+        err = nvs_commit(handle);
+    }
+    nvs_close(handle);
+    return err;
+}
+
+
+// ===================================================================
 // control_task
 // ===================================================================
 
@@ -551,7 +626,7 @@ SemaphoreHandle_t scan_mutex;
  * @param measured encoder로 측정한 바퀴 속도(m/s)
  * @param integral 누적 오차(호출 사이에 유지)
  */
-int wheel_pwm(float target, float measured, float &integral)
+int wheel_pwm(float target, float measured, float &integral, const Calib &cal)
 {
     if (std::fabs(target) < 0.005f) {
         integral = 0.0f;
@@ -559,13 +634,13 @@ int wheel_pwm(float target, float measured, float &integral)
     }
 
     float pwm = target * FF_PWM_PER_MPS;
-    pwm += (target > 0.0f ? 1.0f : -1.0f) * PWM_DEADBAND;
+    pwm += (target > 0.0f ? 1.0f : -1.0f) * static_cast<float>(cal.pwm_deadband);
 
     if (USE_SPEED_FEEDBACK) {
         float error = target - measured;
         integral += error * CONTROL_DT;
         integral = std::fmax(-SPEED_I_LIMIT, std::fmin(SPEED_I_LIMIT, integral));
-        pwm += SPEED_KP * error + SPEED_KI * integral;
+        pwm += cal.speed_kp * error + cal.speed_ki * integral;
     }
 
     // 목표와 반대 방향으로는 돌리지 않음 (감속은 PWM을 줄여서)
@@ -603,8 +678,20 @@ void control_task(void *argument)
     TickType_t last_wake = xTaskGetTickCount();
     const TickType_t period = pdMS_TO_TICKS(CONTROL_PERIOD_MS);
 
+    // 보정용 누적값: 제자리 회전한 총 각도, 앞으로 간 총 거리 (시리얼 명령 zero로 0)
+    float total_turn = 0.0f;
+    float total_distance = 0.0f;
+
     while (true) {
         vTaskDelayUntil(&last_wake, period);
+
+        const Calib cal = calib_snapshot();
+        if (pose_reset_request) {
+            pose_reset_request = false;
+            pose = {0.0f, 0.0f, 0.0f};
+            total_turn = 0.0f;
+            total_distance = 0.0f;
+        }
 
         // 1) encoder -> 바퀴별 이동 거리
         read_encoder_counts(counts);
@@ -613,7 +700,7 @@ void control_task(void *argument)
         for (int i = 0; i < WHEEL_COUNT; i++) {
             int32_t delta = counts[i] - previous_counts[i];
             previous_counts[i] = counts[i];
-            distance[i] = static_cast<float>(wheels[i].sign * delta) * METERS_PER_COUNT;
+            distance[i] = static_cast<float>(cal.wheel_sign[i] * delta) * METERS_PER_COUNT;
         }
 
         // 같은 쪽 앞·뒤 바퀴 평균을 그쪽 바퀴 이동 거리로 사용
@@ -625,7 +712,9 @@ void control_task(void *argument)
         float step_dtheta;
         integrate_odometry(
             pose, left_distance, right_distance,
-            TRACK_WIDTH, YAW_SCALE, step_distance, step_dtheta);
+            TRACK_WIDTH, cal.yaw_scale, step_distance, step_dtheta);
+        total_turn += step_dtheta;
+        total_distance += step_distance;
 
         float measured_left = left_distance / CONTROL_DT;
         float measured_right = right_distance / CONTROL_DT;
@@ -653,12 +742,12 @@ void control_task(void *argument)
         float target_right;
         twist_to_wheel_speeds(
             command_linear, command_angular,
-            TRACK_WIDTH * YAW_SCALE, MAX_WHEEL_SPEED,
+            TRACK_WIDTH * cal.yaw_scale, MAX_WHEEL_SPEED,
             target_left, target_right);
 
-        int left_pwm = wheel_pwm(target_left, measured_left, left_integral);
-        int right_pwm = wheel_pwm(target_right, measured_right, right_integral);
-        drive(left_pwm, right_pwm);
+        int left_pwm = wheel_pwm(target_left, measured_left, left_integral, cal);
+        int right_pwm = wheel_pwm(target_right, measured_right, right_integral, cal);
+        drive(cal.motor_sign[0] * left_pwm, cal.motor_sign[1] * right_pwm);
 
         // 1초마다 상태 로그 (보정용: count 부호, 목표·측정 속도)
         int64_t now = esp_timer_get_time();
@@ -666,9 +755,11 @@ void control_task(void *argument)
             last_log_us = now;
             ESP_LOGI(TAG,
                 "count FL=%ld RL=%ld FR=%ld RR=%ld | pose x=%.3f y=%.3f th=%.2f | "
+                "turn=%.1fdeg dist=%.3fm | "
                 "target L=%.2f R=%.2f measured L=%.2f R=%.2f pwm L=%d R=%d",
                 (long)counts[FL], (long)counts[RL], (long)counts[FR], (long)counts[RR],
                 pose.x, pose.y, pose.theta,
+                total_turn * 180.0f / static_cast<float>(M_PI), total_distance,
                 target_left, target_right, measured_left, measured_right,
                 left_pwm, right_pwm);
         }
@@ -937,8 +1028,9 @@ void publish_scan_if_ready()
     scan_ready = false;
     xSemaphoreGive(scan_mutex);
 
+    const int front_deg = static_cast<int>(calib_snapshot().lidar_front_deg);
     for (int i = 0; i < SCAN_SIZE; i++) {
-        uint16_t distance_mm = scan_mm[ros_index_to_lidar_degree(i, LIDAR_FRONT_DEG)];
+        uint16_t distance_mm = scan_mm[ros_index_to_lidar_degree(i, front_deg)];
         scan_ranges[i] = (distance_mm == 0) ? INFINITY : distance_mm / 1000.0f;
     }
 
@@ -1101,6 +1193,87 @@ void micro_ros_task(void *argument)
     }
 }
 
+// ===================================================================
+// console_task: USB 시리얼 보정 명령
+// ===================================================================
+
+/**
+ * @brief UART0(USB 시리얼)에 드라이버를 올려 idf.py monitor 입력을 읽을 수 있게 한다.
+ *
+ * micro-ROS는 Wi-Fi(UDP)로 통신하므로 USB 시리얼은 로그와 보정 명령에만 쓴다.
+ */
+void console_init()
+{
+    ESP_ERROR_CHECK(uart_driver_install(UART_NUM_0, 512, 0, 0, nullptr, 0));
+    uart_vfs_dev_use_driver(UART_NUM_0);
+}
+
+
+void handle_console_line(const char *line)
+{
+    Calib next = calib_snapshot();
+    char reply[220];
+    CalibAction action = apply_calib_command(next, line, reply, sizeof(reply));
+
+    switch (action) {
+    case CalibAction::None:
+        return;
+    case CalibAction::Changed:
+        calib_store(next);
+        break;
+    case CalibAction::ResetPose:
+        pose_reset_request = true;
+        break;
+    case CalibAction::Save: {
+        esp_err_t err = calib_save(next, false);
+        if (err != ESP_OK) {
+            snprintf(reply, sizeof(reply), "save failed: %s", esp_err_to_name(err));
+        }
+        break;
+    }
+    case CalibAction::Reset: {
+        calib_store(next);
+        esp_err_t err = calib_save(next, true);
+        if (err != ESP_OK) {
+            snprintf(reply, sizeof(reply), "reset failed: %s", esp_err_to_name(err));
+        }
+        break;
+    }
+    default:
+        break;
+    }
+    printf("calib> %s\n", reply);
+}
+
+
+/**
+ * @brief 한 줄씩 받아 보정 명령으로 처리한다. 입력이 없는 동안은 Blocked.
+ */
+void console_task(void *argument)
+{
+    (void)argument;
+    char line[64];
+    size_t length = 0;
+    printf("calib> %s\n", calib_help());
+
+    while (true) {
+        uint8_t ch;
+        if (uart_read_bytes(UART_NUM_0, &ch, 1, portMAX_DELAY) != 1) {
+            continue;
+        }
+        if (ch == '\r' || ch == '\n') {
+            if (length > 0) {
+                line[length] = '\0';
+                length = 0;
+                handle_console_line(line);
+            }
+        }
+        else if (length < sizeof(line) - 1) {
+            line[length++] = static_cast<char>(ch);
+        }
+    }
+}
+
 } // namespace
 
 
@@ -1108,6 +1281,16 @@ extern "C" void app_main(void)
 {
     // 모터는 가장 먼저 정지 상태로 초기화
     motor_init();
+
+    // 보정값을 읽고 USB 시리얼 명령을 받을 준비 (Wi-Fi도 NVS를 쓰므로 먼저 초기화)
+    esp_err_t nvs_err = nvs_flash_init();
+    if (nvs_err == ESP_ERR_NVS_NO_FREE_PAGES || nvs_err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_ERROR_CHECK(nvs_flash_erase());
+        nvs_err = nvs_flash_init();
+    }
+    ESP_ERROR_CHECK(nvs_err);
+    calib_load();
+    console_init();
 
     odom_mutex = xSemaphoreCreateMutex();
     command_mutex = xSemaphoreCreateMutex();
@@ -1124,6 +1307,10 @@ extern "C" void app_main(void)
     xTaskCreatePinnedToCore(
         lidar_task, "lidar_task",
         LIDAR_TASK_STACK, nullptr, LIDAR_TASK_PRIO, nullptr, SENSOR_CORE);
+
+    xTaskCreate(
+        console_task, "console_task",
+        CONSOLE_TASK_STACK, nullptr, CONSOLE_TASK_PRIO, nullptr);
 
     // Wi-Fi 연결 후 micro-ROS task 시작
     ESP_ERROR_CHECK(uros_network_interface_initialize());
