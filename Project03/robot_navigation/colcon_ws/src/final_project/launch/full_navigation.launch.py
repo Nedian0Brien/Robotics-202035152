@@ -49,7 +49,16 @@ def generate_launch_description():
         }.items()
     )
 
-    # 5) RViz
+    # 5) 폰 앱(PhoneNav) 연결: 같은 Wi-Fi(폰 핫스팟)의 폰에 지도·스캔·위치를 보내고,
+    #    폰에서 찍은 목표를 Nav2에 넘김. slam:=True일 때는 폰에서 탐색 모드도 쓸 수 있음
+    phone = Node(
+        package='final_project',
+        executable='phone_bridge',
+        output='screen',
+        condition=IfCondition(LaunchConfiguration('phone')),
+    )
+
+    # 6) RViz
     rviz = Node(
         package='rviz2',
         executable='rviz2',
@@ -64,9 +73,11 @@ def generate_launch_description():
         DeclareLaunchArgument('bt', default_value=''),
         DeclareLaunchArgument('agent', default_value='true'),
         DeclareLaunchArgument('rviz', default_value='true'),
+        DeclareLaunchArgument('phone', default_value='false'),
         agent,
         robot_state_publisher,
         odom_tf,
         nav2,
+        phone,
         rviz,
     ])

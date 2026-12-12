@@ -32,6 +32,7 @@ setup(
         'console_scripts': [
             'simple_yaw_oa_recovery = final_project.simple_yaw_oa_recovery:main',
             'odom_dynamic_tf = final_project.odom_dynamic_tf:main',
+            'phone_bridge = final_project.phone_bridge:main',
         ],
     },
 )
