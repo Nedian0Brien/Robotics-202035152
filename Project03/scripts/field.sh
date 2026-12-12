@@ -2,13 +2,14 @@
 # 실습 노트북에서 실물 PCB 로봇 주행을 준비하고 실행하는 명령 모음
 #
 #   field.sh sync      저장소를 받아 final_project 패키지·지도·BT·RViz 설정을 작업 공간에 두고 빌드
+#   field.sh setwifi   ESP32가 붙을 Wi-Fi(폰 핫스팟)의 이름·비밀번호와 Agent IP(이 노트북)를 sdkconfig에 넣음
 #   field.sh setip     펌웨어 sdkconfig의 Agent IP를 이 노트북 IP로 바꿈 (IP를 주면 그 값)
 #   field.sh flash     펌웨어 main/ 파일을 덮어쓰고 빌드·플래시 (Wi-Fi 설정이 든 sdkconfig는 유지)
 #   field.sh monitor   USB 시리얼 모니터. 보정 명령(show, sign, motor, front, yaw, deadband, kp, ki, zero, save)
 #   field.sh check     Agent를 띄워 /scan, /odom이 들어오는지와 주기를 확인
-#   field.sh map       맵핑 실행 (slam_toolbox)
+#   field.sh map       맵핑 실행 (slam_toolbox). 폰 앱(PhoneNav)도 연결됨, PHONE=0이면 폰 연결 없이
 #   field.sh savemap   맵핑 중인 지도를 final_map으로 저장하고 저장소 사본에도 복사
-#   field.sh nav       저장한 final_map으로 자율주행 실행
+#   field.sh nav       저장한 final_map으로 자율주행 실행. 폰 앱도 연결됨
 set -euo pipefail
 
 REPO_URL=${REPO_URL:-https://github.com/Nedian0Brien/Robotics-202035152.git}
@@ -70,7 +71,13 @@ copy_in() {
 }
 
 agent_ip() { grep -E '^CONFIG_MICRO_ROS_AGENT_IP=' "$FW/sdkconfig" | cut -d'"' -f2 || true; }
-my_ip() { hostname -I 2>/dev/null | awk '{print $1}'; }
+# 기본 경로(Wi-Fi)로 나가는 주소. Tailscale·Docker 주소를 고르지 않도록 hostname -I보다 먼저 씀
+my_ip() {
+    local ip
+    ip=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1)}' || true)
+    [ -n "$ip" ] || ip=$(hostname -I 2>/dev/null | awk '{print $1}' || true)
+    echo "$ip"
+}
 
 
 cmd_sync() {
@@ -113,6 +120,35 @@ cmd_sync() {
     if ros2 pkg prefix micro_ros_agent >/dev/null 2>&1; then echo "  micro_ros_agent 있음"; else echo "  !! micro_ros_agent 없음"; fi
     ros2 pkg prefix final_project >/dev/null 2>&1 && echo "  final_project 빌드됨" || echo "  !! final_project를 찾지 못함"
     [ -f "$WS/map/final_map.yaml" ] && echo "  final_map 있음" || echo "  final_map 없음: field.sh map 후 field.sh savemap"
+}
+
+
+cmd_setwifi() {
+    [ -f "$FW/sdkconfig" ] || die "sdkconfig가 없음: $FW/sdkconfig"
+    local ssid pass ip
+    read -r -p "Wi-Fi 이름(SSID, 폰 핫스팟 이름): " ssid
+    read -r -s -p "Wi-Fi 비밀번호: " pass
+    echo
+    [ -n "$ssid" ] || die "SSID가 비어 있음"
+    case "$ssid$pass" in *'"'*|*'\'*) die "SSID·비밀번호에 큰따옴표나 역슬래시가 있으면 sdkconfig에 넣을 수 없음" ;; esac
+    ip=$(my_ip)
+    backup "$FW/sdkconfig"
+    SSID="$ssid" PASS="$pass" IP="$ip" python3 - "$FW/sdkconfig" <<'EOF'
+import os, re, sys
+path = sys.argv[1]
+text = open(path).read()
+values = {'CONFIG_ESP_WIFI_SSID': os.environ['SSID'], 'CONFIG_ESP_WIFI_PASSWORD': os.environ['PASS']}
+if os.environ['IP']:
+    values['CONFIG_MICRO_ROS_AGENT_IP'] = os.environ['IP']
+for key, value in values.items():
+    line = f'{key}="{value}"'
+    text, n = re.subn(rf'^{key}=.*$', lambda m: line, text, flags=re.M)
+    if n == 0:
+        sys.exit(f'{key} 항목이 sdkconfig에 없음')
+open(path, 'w').write(text)
+EOF
+    echo "Wi-Fi -> $ssid, Agent IP -> $(agent_ip). field.sh flash로 다시 올려야 적용됨"
+    echo "노트북이 이 Wi-Fi에 붙은 상태에서 실행해야 Agent IP가 맞음 (지금 노트북 IP: ${ip:-없음})"
 }
 
 
@@ -216,10 +252,23 @@ cmd_check() {
 }
 
 
+# 폰 앱(PhoneNav) 연결 여부. PHONE=0 field.sh nav 처럼 끌 수 있음
+phone_flag() {
+    if [ "${PHONE:-1}" = "1" ]; then
+        echo "폰 앱(PhoneNav)에 넣을 노트북 IP: $(my_ip || echo ?)  (TCP 9100, 안 붙으면 sudo ufw allow 9100/tcp)" >&2
+        echo true
+    else
+        echo false
+    fi
+}
+
+
 cmd_map() {
-    say "맵핑: RViz에서 로봇을 움직여 지도를 채운 뒤 다른 터미널에서 field.sh savemap"
+    say "맵핑: RViz나 폰(탐색 모드)으로 로봇을 움직여 지도를 채운 뒤 다른 터미널에서 field.sh savemap"
     ros_env
-    ros2 launch final_project full_navigation.launch.py slam:=True
+    local phone
+    phone=$(phone_flag)
+    ros2 launch final_project full_navigation.launch.py slam:=True phone:="$phone"
 }
 
 
@@ -238,14 +287,17 @@ cmd_savemap() {
 
 cmd_nav() {
     [ -f "$WS/map/final_map.yaml" ] || die "final_map이 없음. field.sh map 후 field.sh savemap"
-    say "자율주행: RViz에서 2D Pose Estimate로 초기 위치를 준 뒤 Nav2 Goal"
+    say "자율주행: RViz에서 2D Pose Estimate로 초기 위치를 준 뒤 RViz Nav2 Goal이나 폰 지도 탭으로 목표 지정"
     ros_env
-    ros2 launch final_project full_navigation.launch.py
+    local phone
+    phone=$(phone_flag)
+    ros2 launch final_project full_navigation.launch.py phone:="$phone"
 }
 
 
 case "${1:-}" in
     sync) cmd_sync ;;
+    setwifi) cmd_setwifi ;;
     setip) shift; cmd_setip "${1:-}" ;;
     flash) cmd_flash ;;
     monitor) cmd_monitor ;;
@@ -253,5 +305,5 @@ case "${1:-}" in
     map) cmd_map ;;
     savemap) cmd_savemap ;;
     nav) cmd_nav ;;
-    *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+    *) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
