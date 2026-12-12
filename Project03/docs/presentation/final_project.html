@@ -610,12 +610,6 @@ h2 { font-size: 54px; font-weight: 700; }
 .key i { width: 20px; height: 20px; }
 .cap { font-size: 24px; color: var(--d-slate-500); }
 
-.slide.cover { background: #1a252d; color: #fff; }
-.cover .photo { position: absolute; right: 0; top: 0; width: 1120px; height: 1080px; object-fit: cover; object-position: 38% 50%; max-height: none; }
-.cover .plate { position: absolute; left: 96px; top: 0; width: 660px; height: 1080px; }
-.cover h1 { position: absolute; top: 236px; font-size: 104px; font-weight: 800; line-height: 1.18; letter-spacing: -.035em; white-space: nowrap; }
-.cover .topic { position: absolute; top: 536px; font-size: 36px; line-height: 1.5; font-weight: 500; color: #c3ced2; }
-.cover .name { position: absolute; bottom: 96px; font-size: 30px; font-weight: 600; }
 
 .vids figure { margin-top: 44px; width: 848px; }
 .vids video { width: 848px; height: 477px; display: block; border-radius: 10px; background: #1a252d; }
@@ -742,6 +736,37 @@ table.cm { width: 820px; }
 .share span { font-size: 24px; color: var(--d-slate-500); }
 .share em { display: block; font-style: normal; font-family: "JetBrains Mono", monospace; font-size: 22px; font-weight: 600; color: var(--d-ink-900); margin-bottom: 6px; }
 
+
+/* ── 표지 후보 공통 ── */
+.slide.cover { background: #eef2f3; color: var(--d-ink-900); overflow: hidden; }
+.cover .cv-text { position: absolute; left: 110px; top: 300px; width: 740px; }
+.cover .cv-title { font-size: 100px; font-weight: 800; line-height: 1.18; letter-spacing: -.035em; margin: 0; white-space: nowrap; }
+.cover .cv-topic { margin: 52px 0 0; font-size: 34px; line-height: 1.5; font-weight: 500; color: var(--d-slate-500); }
+.cover .cv-name { position: absolute; left: 110px; bottom: 92px; margin: 0; font-size: 29px; font-weight: 700; }
+/* 1 지도 */
+.cv1 .cv-map { position: absolute; }
+/* 2 LiDAR */
+.cv2 .cv-scan { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+.cv2 .cv-robot { position: absolute; max-width: none; filter: drop-shadow(0 26px 30px rgba(26, 37, 45, .22)); }
+/* 3 다섯 단계 */
+.cv3 { background: #f7f9f9; }
+.cv3 .cv-road { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+.cv3 .cv-text.top { top: 104px; width: 1700px; }
+.cv3 .cv-text.top .cv-title { font-size: 84px; }
+.cv3 .cv-text.top .cv-topic { margin-top: 22px; font-size: 32px; }
+.cv3 .cv-step { position: absolute; }
+.cv3 .cv-name { left: auto; right: 110px; top: 150px; bottom: auto; }
+.cv3 .cv-step .art { background: #fff; border: 1px solid var(--d-line-200); border-radius: 22px; padding: 10px; box-shadow: 0 10px 28px rgba(26, 37, 45, .10); overflow: hidden; box-sizing: border-box; }
+.cv3 .cv-step .art > * { display: block; width: 100%; height: 100%; border-radius: 14px; object-fit: cover; background: #f4f6f7; }
+.cv3 .cv-step .nm { margin: 22px 0 0; font-size: 31px; font-weight: 800; text-align: center; }
+.cv3 .cv-step .nm span { display: block; font-size: 21px; font-weight: 700; color: var(--d-slate-400); margin-bottom: 4px; font-family: "JetBrains Mono", monospace; }
+.cv3 .cv-step .ds { margin: 6px 0 0; font-size: 23px; color: var(--d-slate-500); text-align: center; }
+.cv3 .cv-step.last .art { border: 3px solid var(--d-accent); padding: 8px; }
+
+.cv2 .cv-floor { position: absolute; inset: 0; width: 1920px; height: 1080px; max-width: none; }
+.cv2 .cv-line { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+.cv2 .cv-line path { vector-effect: non-scaling-stroke; }
+.cv2.v1 .cv-robot, .cv2.v3 .cv-robot, .cv2.vn .cv-robot { filter: none; }
 </style>
 </head>
 
@@ -749,15 +774,16 @@ table.cm { width: 820px; }
 <div class="deck-viewport">
 <div class="deck-stage" id="deckStage">
 
-<section class="slide cover" data-title="로보틱스AI 최종 프로젝트" data-kind="">
-  <img class="photo" src="images/robot.jpg" alt="LiDAR를 단 4륜 로봇">
-  <div class="plate">
-    <h1 class="in dl-1">로보틱스AI<br>최종 프로젝트</h1>
-    <p class="topic in dl-2">LiDAR 장애물 회피, 맵핑,<br>Nav2 자율주행과 실패 복구</p>
-    <p class="name in dl-3">202035152 박민재</p>
+<section class="slide cover cv2 vn" data-title="로보틱스AI 최종 프로젝트" data-kind="">
+  <img class="cv-floor" src="images/cover_shadow.png" alt="">
+  <img class="cv-robot" src="images/cover_robot_n.png" alt="LiDAR를 단 4륜 로봇" style="left:849px;top:118px;width:1056px;height:792px">
+  
+  <div class="cv-text ">
+    <h1 class="cv-title in dl-1">로보틱스AI<br>최종 프로젝트</h1>
+    <p class="cv-topic in dl-2">LiDAR 장애물 회피, 맵핑,<br>Nav2 자율주행과 실패 복구</p>
   </div>
+  <p class="cv-name in dl-3">202035152 박민재</p>
 </section>
-
 <section class="slide " data-title="장애물 회피 알고리즘" data-kind="저수준 회피">
   <div class="frame">
     <div class="rail steps"><span class="now">저수준 회피</span><span class="">FSM 맵핑</span><span class="">Nav2 주행</span><span class="">Behavior Tree</span><span class="">실제 로봇</span><span class="end pg"></span></div>
