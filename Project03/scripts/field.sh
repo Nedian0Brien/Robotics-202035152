@@ -25,7 +25,7 @@ say() { printf '\n== %s\n' "$*"; }
 die() { printf '\n!! %s\n' "$*" >&2; exit 1; }
 
 # ROS 명령은 사용자 .bashrc 환경(ROS_DOMAIN_ID, RMW, micro_ros_agent 경로)에서 실행
-ros() { bash -ic "source '$WS/install/setup.bash' 2>/dev/null; $*"; }
+ros() { bash -ic "source '$WS/install/setup.bash' 2>/dev/null; $*" 2> >(grep -v 'no job control' >&2); }
 
 # ESP-IDF는 ROS 변수가 없는 깨끗한 환경에서 실행 (수업의 idfsh와 같은 이유)
 idf() {
