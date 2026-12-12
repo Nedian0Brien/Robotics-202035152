@@ -865,9 +865,9 @@ int odom_publish_failures = 0;
  * MCU에는 PC 시각이 없으므로 rmw_uros_sync_session으로 Agent와 시계를 맞춘 뒤
  * rmw_uros_epoch_nanos()를 쓴다. 맞추지 않으면 Nav2·SLAM이 TF 시각 불일치로 scan을 버린다.
  */
-void set_stamp(builtin_interfaces__msg__Time &stamp)
+void set_stamp(builtin_interfaces__msg__Time &stamp, int64_t offset_ns = 0)
 {
-    int64_t now_ns = rmw_uros_epoch_nanos();
+    int64_t now_ns = rmw_uros_epoch_nanos() - offset_ns;
     stamp.sec = static_cast<int32_t>(now_ns / 1000000000LL);
     stamp.nanosec = static_cast<uint32_t>(now_ns % 1000000000LL);
 }
@@ -942,7 +942,9 @@ void publish_scan_if_ready()
         scan_ranges[i] = (distance_mm == 0) ? INFINITY : distance_mm / 1000.0f;
     }
 
-    set_stamp(scan_message.header.stamp);
+    // LaserScan의 stamp는 첫 측정점 시각이다. 한 바퀴가 끝난 지금 찍으면
+    // 각 측정점이 최대 scan_time만큼 미래 시각이 되므로, 한 바퀴 시간만큼 앞당긴다.
+    set_stamp(scan_message.header.stamp, static_cast<int64_t>(scan_time * 1e9f));
     scan_message.scan_time = scan_time;
     scan_message.time_increment = scan_time / SCAN_SIZE;
 

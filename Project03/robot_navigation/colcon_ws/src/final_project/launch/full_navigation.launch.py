@@ -61,7 +61,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('map', default_value='final_map'),
         DeclareLaunchArgument('slam', default_value='False'),
-        DeclareLaunchArgument('bt', default_value='nav_to'),
+        DeclareLaunchArgument('bt', default_value=''),
         DeclareLaunchArgument('agent', default_value='true'),
         DeclareLaunchArgument('rviz', default_value='true'),
         agent,
