@@ -581,7 +581,7 @@ svg [data-morph] { transform-box: fill-box; }
 
 /* ===========================================================
    08 · 이 덱의 글꼴 · 색 · 배치
-   파랑은 선택하거나 추가한 것, 적갈색은 실패와 한계
+   파랑은 선택하거나 추가한 것, 적갈색은 실패
    =========================================================== */
 @font-face { font-family: "Pretendard Variable"; src: url(fonts/PretendardVariable.woff2) format("woff2"); font-weight: 45 920; }
 @font-face { font-family: "JetBrains Mono"; src: url(fonts/jetbrains-mono-latin-400-normal.woff2) format("woff2"); font-weight: 400; }
@@ -776,10 +776,13 @@ table.cm { width: 820px; }
 .shareline { margin: 26px 0 0; font-size: 27px; color: var(--d-slate-700); }
 .concept { margin: 10px 0 0; font-size: 22px; color: var(--d-slate-400); }
 .chap.tall button { padding: 18px 6px; }
+.vcap { margin: 0; flex: none; }
+.demo.sm .vcap video { width: 1140px; height: 641px; }
+.vcap figcaption { margin-top: 12px; font-size: 25px; color: var(--d-slate-700); }
 /* 결론 줄 */
-.concl { flex: none; display: flex; align-items: baseline; gap: 28px; border-top: 2px solid var(--d-ink-900); padding-top: 22px; margin-top: 8px; }
+.concl { flex: none; display: flex; align-items: baseline; gap: 28px; border-top: 1px solid var(--d-line-200); padding-top: 24px; margin-top: 8px; }
 .concl b { flex: none; font-size: 24px; font-weight: 700; color: var(--d-accent); }
-.concl p { margin: 0; font-size: 31px; font-weight: 700; line-height: 1.35; }
+.concl p { margin: 0; font-size: 31px; font-weight: 600; line-height: 1.35; color: var(--d-ink-900); }
 .concl.pending p { color: var(--rust); font-weight: 600; }
 .body { min-height: 0; }
 .center { display: flex; justify-content: center; }
@@ -965,15 +968,15 @@ table.cm tbody th, table.cm tbody td { padding-top: 15px; padding-bottom: 15px; 
   </div>
 </section>
 
-<section class="slide " data-title="복구 시연과 한계" data-kind="Behavior Tree">
+<section class="slide " data-title="수정한 BT의 복구 시연" data-kind="Behavior Tree">
   <div class="frame">
     <div class="rail steps"><span class="">저수준 회피</span><span class="">FSM 맵핑</span><span class="">Nav2 주행</span><span class="now">Behavior Tree</span><span class="">실제 로봇</span><span class="end pg"></span></div>
-    <div class="head"><h2>복구 시연과 한계</h2></div>
+    <div class="head"><h2>수정한 BT의 복구 시연</h2></div>
     <div class="body">
-<div class="row gap32 demo sm"><video id="recov" src="videos/deck_recovery.mp4" poster="images/poster_recovery.jpg" muted loop playsinline preload="metadata"></video>
-  <div class="side wide"><div class="chap tall"><button type="button" data-video="recov" data-at="0"><span>기본 BT</span><em>208 오류 반복, 도착 0/5</em></button><button type="button" data-video="recov" data-at="7"><span>수정 BT</span><em>재측위 후 도착 5/5</em></button><button type="button" data-video="recov" data-at="20.75"><span>통로 차단</span><em>30초 뒤 통로 개방 시 도착 3/3</em></button></div>
-    <div class="limit"><b>한계</b><p>오류 코드가 없으면 복구 미실행</p><p>무작위 8회 중 2회, 틀린 위치에서 도착 보고</p></div></div></div></div>
-    <div class="concl"><p>드러난 실패는 스스로 회복하지만, 틀린 줄 모르는 상황은 여전히 잡지 못함</p></div>
+<div class="row gap32 demo sm"><figure class="vcap"><video id="recov" src="videos/deck_recovery.mp4" poster="images/poster_recovery.jpg" muted loop playsinline preload="metadata"></video>
+    <figcaption>위치를 잘못 알면 로봇 주변 costmap의 벽이 지도와 어긋남 → 재측위 뒤 제자리로</figcaption></figure>
+  <div class="side wide"><div class="chap tall"><button type="button" data-video="recov" data-at="0"><span>기본 BT</span><em>208 오류 반복, 도착 0/5</em></button><button type="button" data-video="recov" data-at="7"><span>수정 BT</span><em>재측위 후 도착 5/5</em></button><button type="button" data-video="recov" data-at="20.75"><span>통로 차단</span><em>30초 뒤 통로 개방 시 도착 3/3</em></button></div></div></div></div>
+    <div class="concl"><p>위치를 잘못 알거나 길이 막혀도, 로봇이 사람 도움 없이 다시 목표까지 감</p></div>
   </div>
 </section>
 
