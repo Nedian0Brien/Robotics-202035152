@@ -1049,7 +1049,7 @@ table.cm tbody th, table.cm tbody td { padding-top: 15px; padding-bottom: 15px; 
     <div class="rail steps"><span class="">장애물 회피</span><span class="">맵핑</span><span class="">자율주행</span><span class="now">실패 복구</span><span class="">실제 로봇</span><span class="end pg"></span></div>
     <div class="head"><h2>수정한 BT의 복구 시연</h2></div>
     <div class="body">
-<div class="row gap32 demo sm"><figure class="vcap"><video id="recov" src="videos/deck_recovery.mp4" poster="images/poster_recovery.jpg" muted loop playsinline preload="metadata"></video>
+<div class="row gap32 demo sm vstep" data-video="recov"><figure class="vcap"><video id="recov" src="videos/deck_recovery.mp4" poster="images/poster_recovery.jpg" muted loop playsinline preload="metadata"></video>
     <figcaption>위치를 잘못 알면 로봇 주변 costmap의 벽이 지도와 어긋남 → 재측위 뒤 제자리로</figcaption></figure>
   <div class="side wide"><div class="chap tall"><button type="button" data-video="recov" data-at="0"><span>기본 BT</span><em>같은 실패 반복 후 주행 포기</em></button><button type="button" data-video="recov" data-at="7"><span>수정 BT</span><em>재측위 후 목표 도착</em></button><button type="button" data-video="recov" data-at="20.75"><span>통로 차단</span><em>통로가 열린 뒤 목표 도착</em></button></div></div></div></div>
     <div class="concl"><p>위치를 잘못 알거나 길이 막혀도, 로봇이 사람 도움 없이 다시 목표까지 감</p></div>
@@ -1556,6 +1556,35 @@ window.deck = new Deck();
   };
   hook();
   window.cstepSet = (n) => { const r = roots.find((x) => x._slide.classList.contains('active')); if (r) set(r, n); };
+})();
+
+/* 9장: 영상 구간을 장 안 단계로. 넘기기 키가 다음 구간을 틀고, 구간 끝에서 멈춤 */
+(() => {
+  const root = document.querySelector('.vstep'); if (!root) return;
+  const slide = root.closest('.slide'), v = document.getElementById(root.dataset.video);
+  const chaps = [...document.querySelectorAll(`button[data-video="${v.id}"]`)], at = chaps.map((b) => +b.dataset.at), LAST = chaps.length - 1;
+  const slides = [...document.querySelectorAll('#deckStage > .slide')];
+  let step = 0, was = false, dir = 1;
+  const end = () => (step < LAST ? at[step + 1] : v.duration || 1e9);
+  const set = (n) => { step = n; v.currentTime = at[n]; if (!navigator.webdriver) v.play().catch(() => {});
+    chaps.forEach((b, i) => b.classList.toggle('on', i === n)); };
+  v.addEventListener('timeupdate', () => { if (slide.classList.contains('active') && v.currentTime >= end() - .3) v.pause();   // timeupdate 간격만큼 일찍 멈춰 다음 구간이 비치지 않게
+    chaps.forEach((b, i) => b.classList.toggle('on', i === step)); });
+  chaps.forEach((b, i) => b.addEventListener('click', (e) => { e.stopImmediatePropagation(); set(i); b.blur(); }, true));
+  new MutationObserver(() => {
+    const on = slide.classList.contains('active');
+    if (on && !was) setTimeout(() => set(dir < 0 ? LAST : 0), 0);   // 뒤 장에서 돌아오면 마지막 구간
+    was = on;
+  }).observe(document.getElementById('deckStage'), { subtree: true, attributes: true, attributeFilter: ['class'] });
+  const hook = () => {
+    const d = window.deck; if (!d || !d.next) return setTimeout(hook, 50);
+    const next = d.next.bind(d), prev = d.prev.bind(d);
+    const here = () => !document.body.classList.contains('de-editing') && slide.classList.contains('active');
+    d.next = () => { if (here() && step < LAST) return set(step + 1); dir = 1; return next(); };
+    d.prev = () => { if (here() && step > 0) return set(step - 1); dir = -1; return prev(); };
+  };
+  hook();
+  window.vstepState = () => [step, +v.currentTime.toFixed(2), v.paused];
 })();
 
 /* 8장: 바꾼 곳으로 줌인하고 빠져나옴. 넘기기 키가 이 장의 단계를 먼저 넘김 */
