@@ -7,30 +7,23 @@
 > 임베디드 기초에서 출발해 ROS2, SLAM, Nav2, Behavior Tree를 차례로 익히고, ESP32 기반 4륜 로봇에서 Gazebo와 같은 자율주행 파이프라인을 실행했습니다.
 
 <p align="center">
-<img src="Project03/docs/images/robot.jpg" height="220">
-<img src="Project03/docs/images/poster_p3_narrow_tour.jpg" height="220">
-<img src="Project03/docs/images/poster_p5_real_robot.jpg" height="220">
+<img src="Project03/docs/images/robot.jpg" height="250">
+<img src="Project03/docs/images/poster_p5_real_robot.jpg" height="250">
 </p>
 
 ## 과정 흐름
 
 ```mermaid
-flowchart LR
-  subgraph LOW[저수준 제어]
-    E1[임베디드 기초<br>GPIO · ADC · PWM]
-    E2[센서 통신<br>IMU · LiDAR]
-    P1[프로젝트 #1<br>LiDAR 장애물 회피]
+flowchart TB
+  subgraph LOW[저수준 제어 · ESP32]
+    direction TB
+    E1[임베디드 기초<br>GPIO · ADC · PWM] --> E2[센서 통신<br>IMU · LiDAR] --> P1[프로젝트 #1<br>LiDAR 장애물 회피]
   end
-  subgraph HIGH[고수준 판단]
-    R1[ROS2 통신<br>Topic · Service · Launch]
-    R2[Gazebo · TF<br>장애물 회피 노드]
-    R3[SLAM · AMCL<br>센서 퓨전]
-    R4[Nav2 · Costmap<br>MPPI]
-    P2[프로젝트 #2<br>Behavior Tree 복구]
+  subgraph HIGH[고수준 판단 · ROS2]
+    direction TB
+    R1[ROS2 통신<br>Topic · Service · Launch] --> R2[Gazebo · TF<br>장애물 회피 노드] --> R3[SLAM · AMCL<br>센서 퓨전] --> R4[Nav2 · Costmap<br>MPPI] --> P2[프로젝트 #2<br>Behavior Tree 복구]
   end
   F[최종 프로젝트<br>실제 로봇 자율주행]
-  E1 --> E2 --> P1
-  R1 --> R2 --> R3 --> R4 --> P2
   E2 -.-> R1
   P1 --> F
   P2 --> F
@@ -42,6 +35,8 @@ flowchart LR
   class R1,R2,R3,R4 high
   class P1,P2 proj
   class F final
+  style LOW fill:#f8faf9,stroke:#c5d2cd
+  style HIGH fill:#f8f9fb,stroke:#c7cdda
 ```
 
 - 저수준: ESP32에서 센서를 읽고 모터를 직접 제어하는 흐름
