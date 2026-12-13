@@ -1,3 +1,5 @@
+<p align="center"><img src=".github/readme/cover.jpg" width="100%"></p>
+
 # 로봇 자율주행: 고수준 판단과 저수준 제어
 - 이름: 박민재
 - 학번: 202035152
@@ -7,8 +9,9 @@
 > 임베디드 기초에서 출발해 ROS2, SLAM, Nav2, Behavior Tree를 차례로 익히고, ESP32 기반 4륜 로봇에서 Gazebo와 같은 자율주행 파이프라인을 실행했습니다.
 
 <p align="center">
-<img src="Project03/docs/images/robot.jpg" height="250">
-<img src="Project03/docs/images/poster_p3_narrow_tour.jpg" height="250">
+<img src="Project03/docs/images/robot.jpg" width="40.9%">
+<img src=".github/readme/hero_gazebo.jpg" width="27.2%">
+<img src=".github/readme/hero_rviz.jpg" width="26.9%">
 </p>
 
 ## 과정 흐름
