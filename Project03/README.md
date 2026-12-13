@@ -214,7 +214,7 @@ case TURN:
 
 ### 5.1 실패 재현: 기본 BT의 한계
 
-> 위치를 잘못 안 로봇에게 기본 BT는 같은 복구만 반복하다 주행을 포기했습니다.
+> 기본 BT에는 위치를 다시 추정하는 복구가 없어 주행에 실패했습니다.
 
 <p align="center"><img src="docs/images/p4_default_bt_failure.jpg" width="80%"></p>
 
@@ -226,7 +226,7 @@ case TURN:
 
 ### 5.2 수정한 BT (nav_to.xml)
 
-> 어느 서버가 실패했는지로 원인을 나누고, 위치 오류로 보이면 전역 재측위부터 하도록 복구를 다시 짰습니다.
+> 위치 오류가 의심되면 전역 재측위부터 하도록 복구 순서를 바꿨습니다.
 
 <p align="center"><img src="docs/images/p4-bt-nav-to-main-tree.png" width="90%"></p>
 
@@ -294,7 +294,7 @@ case TURN:
 
 ## 6. 최종 프로젝트 개요
 
-> Gazebo가 만들던 데이터를 ESP32와 PC 노드가 대신 만들어, 시뮬레이션의 Nav2를 실제 로봇에 그대로 썼습니다.
+> 실제 로봇에서도 시뮬레이션과 같은 Nav2를 실행했습니다.
 - 하나의 ROS2 패키지(final_project)에 시뮬레이션과 실제 로봇 실행을 함께 담음
 - 시뮬레이션: 3_lidar의 갇힘 탈출 FSM으로 custom_world 맵핑, narrow_world 네 방 자율주행, Behavior Tree 실패 복구
 - 실제 로봇: Gazebo가 만들던 데이터를 ESP32와 PC 노드가 대신 만들도록 ROS2-MCU 파이프라인을 설계하고, 같은 Nav2를 실제 스캔과 오도메트리로 실행
@@ -360,7 +360,7 @@ src/final_project/
 
 ### 7.2 갇힘 탈출 FSM (simple_yaw_oa_recovery.py)
 
-> 모서리에서 MOVE와 TURN만 반복하던 수업 코드에 STUCK 상태를 더해 스스로 빠져나오게 했습니다.
+> 모서리에 갇히는 문제를 STUCK 상태를 추가해 해결했습니다.
 
 <p align="center"><img src="docs/images/p2_stuck_escape_fsm.jpg" width="80%"></p>
 
@@ -431,7 +431,7 @@ global_costmap:
 
 #### Local Costmap 해상도
 
-> local costmap 격자만 잘게 바꿔 좁은 틈 안에 지나갈 칸을 만들었습니다.
+> 좁은 틈을 통과하도록 local costmap 해상도를 높였습니다.
 
 <p align="center"><img src="docs/images/p3_costmap_resolution.jpg" width="85%"></p>
 
@@ -445,7 +445,7 @@ global_costmap:
 
 #### MPPI critic 조합
 
-> critic을 하나씩 바꿔 본 결과, 기준 가중치가 틈 통과와 장애물 거리의 균형이 가장 좋았습니다.
+> 비교한 조합 중 기준 가중치가 가장 안정적이어서 그대로 사용했습니다.
 - critic 하나의 가중치만 바꾼 설정들을 북쪽 틈과 동쪽 원기둥 지그재그 구간에서 반복 주행해 비교
 - CostCritic을 올리면: 장애물에서 멀어지는 쪽으로 끌려가, 틈 한가운데의 inflation 비용까지 크게 보고 북쪽 틈 앞에서 멈춤. 동쪽에서는 원기둥과 가장 멀리 돌지만 느려짐
 - CostCritic을 내리면: 원기둥에 조금 더 붙고, 북쪽 틈에서 복구 동작 증가
@@ -520,7 +520,7 @@ self.broadcaster.sendTransform(transform)
 
 ### 7.6 ESP32 펌웨어 (main.cpp)
 
-> 바퀴 제어를 가장 높은 우선순위에 두어, 통신이 밀려도 제어 주기가 흔들리지 않게 했습니다.
+> 바퀴 제어 task에 가장 높은 우선순위를 주었습니다.
 
 <p align="center"><img src="docs/images/p5_rtos_tasks.jpg" width="85%"></p>
 
@@ -589,7 +589,7 @@ while (true) {
 
 ### 8.2 narrow_world 자율주행
 
-> local costmap 해상도를 바꾼 뒤 네 방 순회가 모두 성공했습니다.
+> 해상도를 바꾼 뒤로는 네 방 순회에 모두 성공했습니다.
 
 <p align="center"><a href="docs/videos/p3_narrow_tour_x4.mp4"><img src="docs/images/poster_p3_narrow_tour.jpg" width="80%"></a></p>
 
@@ -602,7 +602,7 @@ while (true) {
 
 ### 8.3 Behavior Tree 실패 복구
 
-> 수정한 BT는 틀린 초기 위치에서도 재측위한 뒤 목표에 도착했습니다.
+> 수정한 BT는 틀린 초기 위치에서도 목표에 도착했습니다.
 - 틀린 Initial Pose로 경로 계획이 실패하는 경우: 기본 BT는 반복 시행에서 한 번도 목표에 도착하지 못했고, 수정한 BT는 모든 시행에서 재측위 후 도착
 - 틀린 Initial Pose로 경로 추종이 먼저 실패하는 경우: 수정한 BT가 출발점에서 바로 재측위해 모든 시행에서 도착
 - 경로 위에 상자를 놓아도 돌아갈 길이 있으면 planner가 새 경로를 찾아 두 BT 모두 복구 없이 도착
@@ -610,7 +610,7 @@ while (true) {
 
 ### 8.4 실제 로봇 자율주행
 
-> 시뮬레이션에 없던 시각 지연, 약한 회전, 바퀴 미끄러짐을 하나씩 찾아 고쳐 실제 로봇으로 자율주행했습니다.
+> 실제 로봇에서 생긴 문제를 고쳐 자율주행에 성공했습니다.
 
 <p align="center"><img src="docs/images/p5_real_robot_map_photo.jpg" width="60%"></p>
 
