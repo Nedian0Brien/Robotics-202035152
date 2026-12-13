@@ -14,16 +14,16 @@
 ## 과정 흐름
 
 ```mermaid
-flowchart TB
+flowchart LR
   subgraph LOW[저수준 제어 · ESP32]
     direction TB
-    E1[임베디드 기초<br>GPIO · ADC · PWM] --> E2[센서 통신<br>IMU · LiDAR] --> P1[프로젝트 #1<br>LiDAR 장애물 회피]
+    E1[임베디드 기초<br>GPIO · ADC · PWM] --> E2[센서 통신<br>IMU · LiDAR] --> P1[프로젝트 #1<br>장애물 회피]
   end
   subgraph HIGH[고수준 판단 · ROS2]
     direction TB
-    R1[ROS2 통신<br>Topic · Service · Launch] --> R2[Gazebo · TF<br>장애물 회피 노드] --> R3[SLAM · AMCL<br>센서 퓨전] --> R4[Nav2 · Costmap<br>MPPI] --> P2[프로젝트 #2<br>Behavior Tree 복구]
+    R1[ROS2 통신<br>Topic · Service] --> R2[Gazebo · TF] --> R3[SLAM · AMCL<br>센서 퓨전] --> R4[Nav2 · Costmap<br>MPPI] --> P2[프로젝트 #2<br>BT 실패 복구]
   end
-  F[최종 프로젝트<br>실제 로봇 자율주행]
+  F[최종 프로젝트<br>실물 자율주행]
   E2 -.-> R1
   P1 --> F
   P2 --> F
