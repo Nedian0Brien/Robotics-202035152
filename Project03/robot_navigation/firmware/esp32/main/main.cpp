@@ -11,6 +11,8 @@
 #include "esp_log.h"
 #include "esp_attr.h"
 #include "esp_timer.h"
+#include "esp_wifi.h"
+#include "esp_system.h"
 
 #include "driver/gpio.h"
 #include "driver/ledc.h"
@@ -186,14 +188,17 @@ constexpr int64_t TIME_SYNC_PERIOD_US = 10 * 1000000LL;
 /**
  * @brief rcl/rclc 함수의 반환값을 검사하는 치명적 오류 처리 매크로.
  *
- * 실패하면 어느 줄에서 실패했는지 로그를 남긴 뒤 현재 task를 종료한다.
+ * 실패하면 어느 줄에서 실패했는지 로그를 남기고 3초 뒤 재부팅한다.
+ * Wi-Fi나 Agent가 늦게 준비돼도 리셋 버튼 없이 다시 접속을 시도한다.
  */
 #define RCCHECK(fn)                                                       \
     do {                                                                  \
         rcl_ret_t rc = (fn);                                              \
         if (rc != RCL_RET_OK) {                                           \
-            ESP_LOGE(TAG, "rcl error %d at line %d", (int)rc, __LINE__);  \
-            vTaskDelete(nullptr);                                         \
+            ESP_LOGE(TAG, "rcl error %d at line %d, restart in 3s",       \
+                     (int)rc, __LINE__);                                  \
+            vTaskDelay(pdMS_TO_TICKS(3000));                              \
+            esp_restart();                                                \
         }                                                                 \
     } while (0)
 
@@ -1123,6 +1128,10 @@ void micro_ros_task(void *argument)
     rclc_support_t support;
     RCCHECK(rclc_support_init_with_options(&support, 0, nullptr, &init_options, &allocator));
 
+    // 폰 핫스팟을 거치면 왕복 지연이 0.5초까지 늘어 기본 1초 안에 publisher 생성 응답을 못 받는다
+    rmw_uros_set_context_entity_creation_session_timeout(
+        rcl_context_get_rmw_context(&support.context), 5000);
+
     // Agent와 시계 맞추기 (timestamp용)
     if (rmw_uros_sync_session(1000) != RMW_RET_OK) {
         ESP_LOGW(TAG, "time sync failed, retry later");
@@ -1323,6 +1332,8 @@ extern "C" void app_main(void)
 
     // Wi-Fi 연결 후 micro-ROS task 시작
     ESP_ERROR_CHECK(uros_network_interface_initialize());
+    // 절전 모드에서는 수신이 비콘 주기에 묶여 지연이 커지므로 끈다
+    ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
 
     xTaskCreate(
         micro_ros_task, "micro_ros_task",
