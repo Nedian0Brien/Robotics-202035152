@@ -748,6 +748,14 @@ table.cm { width: 820px; }
 .critline { margin: 18px 0 0; padding-top: 16px; border-top: 1px solid var(--d-line-200); font-size: 27px; color: var(--d-slate-700); }
 .critline b { color: var(--d-ink-900); margin-right: 24px; }
 
+.cmpair { position: relative; width: 1728px; }
+.cmpair > img { position: absolute; border-radius: 8px; box-shadow: 0 0 0 1px var(--d-line-200); }
+.cmpair h4 { position: absolute; top: 0; margin: 0; font-size: 30px; font-weight: 750; color: var(--d-ink-900); }
+.cmpair h4 span { margin-left: 16px; font-size: 26px; font-weight: 650; color: var(--d-slate-500); }
+.cmpair h4.on span { color: var(--d-accent); }
+.cmpair ul { position: absolute; width: 640px; margin: 0; padding: 0 0 0 20px; list-style: none; border-left: 4px solid var(--d-slate-400); }
+.cmpair ul.on { border-color: var(--d-accent); }
+.cmpair li { font-size: 25px; line-height: 1.5; color: var(--d-slate-700); }
 .gapnote { display: flex; gap: 60px; margin-top: 14px; width: 1540px; }
 .gapnote p { flex: 1; margin: 0; padding-left: 22px; border-left: 4px solid var(--d-slate-400); font-size: 26px; line-height: 1.45; color: var(--d-slate-700); }
 .gapnote p.on { border-color: var(--d-accent); }
@@ -968,6 +976,30 @@ table.cm tbody th, table.cm tbody td { padding-top: 15px; padding-bottom: 15px; 
 </div>
 <p class="critline in dl-3"><b>MPPI critic</b>장애물에서 멀어지려는 힘과 경로를 따라가려는 힘이 맞서도록 가중치를 조절</p></div>
     <div class="concl"><p>좁은 틈은 경로 알고리즘보다 costmap 해상도가 통과 여부를 좌우함</p></div>
+  </div>
+</section>
+
+<section class="slide " data-title="Global Costmap과 Local Costmap" data-kind="자율주행">
+  <div class="frame">
+    <div class="rail steps"><span class="">장애물 회피</span><span class="">맵핑</span><span class="now">자율주행</span><span class="">실패 복구</span><span class="">실제 로봇</span><span class="end pg"></span></div>
+    <div class="head"><h2>Global Costmap과 Local Costmap</h2></div>
+    <div class="body">
+<div class="cmpair in dl-1" style="height:647px">
+  <h4 style="left:175px">Global costmap<span>0.05m</span></h4>
+  <h4 class="on" style="left:1083px">Local costmap<span>0.025m</span></h4>
+  <img src="images/costmap_global_rviz.png" alt="RViz global costmap" style="left:175px;top:58px;width:470px">
+  <img src="images/costmap_local_rviz.png" alt="RViz local costmap" style="left:1083px;top:58px;width:470px">
+  <svg viewBox="0 0 1728 646.7557411273486" style="position:absolute;left:0;top:0;width:1728px;height:647px;overflow:visible;pointer-events:none" role="img"><rect x="366.3" y="256.2" width="86.3" height="86.3" fill="none" stroke="#1a252d" stroke-width="3"/><path d="M452.7 256.2 L1198.0 172.6 M452.7 342.6 L1198.0 412.0" stroke="#1a252d" stroke-width="2" stroke-opacity=".55" stroke-dasharray="8 7"/><rect x="1198.0" y="172.6" width="239.4" height="239.4" fill="none" stroke="#1a252d" stroke-width="3"/></svg>
+  <ul style="left:175px;top:563px">
+    <li>저장한 지도 전체에 스캔을 더해 그림 · NavFn 경로 계획에 씀</li>
+    <li>지도가 0.05m라 더 잘게 나눠도 새 정보가 없음</li>
+  </ul>
+  <ul class="on" style="left:1083px;top:563px">
+    <li>로봇 주변 3m만 실시간 스캔으로 그림 · MPPI 궤적 판단에 씀</li>
+    <li>좁은 틈을 열린 길로 그려야 함 · 범위가 좁아 부담이 작음</li>
+  </ul>
+</div></div>
+    <div class="concl"><p>경로 계획은 지도 전체를 거칠게, 궤적 판단은 로봇 주변을 촘촘하게 봄</p></div>
   </div>
 </section>
 
