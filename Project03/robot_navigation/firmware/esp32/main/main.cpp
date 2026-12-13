@@ -37,6 +37,7 @@
 #include <geometry_msgs/msg/twist.h>
 #include <nav_msgs/msg/odometry.h>
 #include <sensor_msgs/msg/laser_scan.h>
+#include <std_msgs/msg/string.h>
 
 #include <rmw_microros/rmw_microros.h>
 
@@ -673,6 +674,19 @@ int wheel_pwm(float target, float measured, float &integral, const Calib &cal)
  * vTaskDelayUntil로 깨어나는 시각을 고정하므로
  * 계산에 걸린 시간과 상관없이 20 ms마다 실행된다.
  */
+// control_task가 1초마다 만드는 상태 한 줄. 보정 명령 status로 돌려준다 (시리얼 모드에는 로그가 없음)
+char status_line[256] = "status not ready";
+portMUX_TYPE status_mux = portMUX_INITIALIZER_UNLOCKED;
+
+void status_copy(char *out, size_t n)
+{
+    taskENTER_CRITICAL(&status_mux);
+    strncpy(out, status_line, n - 1);
+    taskEXIT_CRITICAL(&status_mux);
+    out[n - 1] = '\0';
+}
+
+
 void control_task(void *argument)
 {
     (void)argument;
@@ -765,7 +779,8 @@ void control_task(void *argument)
         int64_t now = esp_timer_get_time();
         if (now - last_log_us > 1000000) {
             last_log_us = now;
-            ESP_LOGI(TAG,
+            char line[sizeof(status_line)];
+            snprintf(line, sizeof(line),
                 "count FL=%ld RL=%ld FR=%ld RR=%ld | pose x=%.3f y=%.3f th=%.2f | "
                 "turn=%.1fdeg dist=%.3fm | "
                 "target L=%.2f R=%.2f measured L=%.2f R=%.2f pwm L=%d R=%d",
@@ -774,6 +789,10 @@ void control_task(void *argument)
                 total_turn * 180.0f / static_cast<float>(M_PI), total_distance,
                 target_left, target_right, measured_left, measured_right,
                 left_pwm, right_pwm);
+            taskENTER_CRITICAL(&status_mux);
+            memcpy(status_line, line, sizeof(status_line));
+            taskEXIT_CRITICAL(&status_mux);
+            ESP_LOGI(TAG, "%s", line);
         }
     }
 }
@@ -947,6 +966,14 @@ void lidar_task(void *argument)
 rcl_publisher_t scan_publisher;
 rcl_publisher_t odom_publisher;
 rcl_subscription_t cmd_vel_subscriber;
+// 보정 명령: /calib로 받아 /calib_reply로 답함 (시리얼 모드에서는 USB 콘솔 대신 이 길만 있음)
+rcl_subscription_t calib_subscriber;
+rcl_publisher_t calib_reply_publisher;
+bool calib_reply_ready = false;
+std_msgs__msg__String calib_message;
+std_msgs__msg__String calib_reply_message;
+char calib_buffer[96];
+char calib_reply_buffer[300];
 
 sensor_msgs__msg__LaserScan scan_message;
 nav_msgs__msg__Odometry odom_message;
@@ -1097,6 +1124,78 @@ void odom_timer_callback(rcl_timer_t *timer, int64_t last_call_time)
  *
  * 모터는 여기서 직접 돌리지 않는다. 실제 PWM 출력은 50 Hz control_task가 맡는다.
  */
+/**
+ * @brief 보정 명령 한 줄을 처리하고 답을 reply에 쓴다. USB 콘솔과 /calib 토픽이 함께 쓴다.
+ *
+ * status는 control_task의 최근 상태 줄(count, pose, turn, dist, 속도, PWM)을 돌려준다.
+ * @return 답할 내용이 있으면 true
+ */
+bool run_calib_command(const char *line, char *reply, size_t n)
+{
+    while (*line == ' ' || *line == '\t') {
+        ++line;
+    }
+    if (strncmp(line, "status", 6) == 0) {
+        status_copy(reply, n);
+        return true;
+    }
+
+    Calib next = calib_snapshot();
+    CalibAction action = apply_calib_command(next, line, reply, n);
+
+    switch (action) {
+    case CalibAction::None:
+        return false;
+    case CalibAction::Changed:
+        calib_store(next);
+        break;
+    case CalibAction::ResetPose:
+        pose_reset_request = true;
+        break;
+    case CalibAction::Save: {
+        esp_err_t err = calib_save(next, false);
+        if (err != ESP_OK) {
+            snprintf(reply, n, "save failed: %s", esp_err_to_name(err));
+        }
+        break;
+    }
+    case CalibAction::Reset: {
+        calib_store(next);
+        esp_err_t err = calib_save(next, true);
+        if (err != ESP_OK) {
+            snprintf(reply, n, "reset failed: %s", esp_err_to_name(err));
+        }
+        break;
+    }
+    default:
+        break;
+    }
+    return true;
+}
+
+
+/**
+ * @brief /calib 콜백. 명령을 처리하고 /calib_reply로 답한다.
+ */
+void calib_callback(const void *msg_in)
+{
+    const auto *msg = static_cast<const std_msgs__msg__String *>(msg_in);
+    char line[sizeof(calib_buffer)];
+    size_t len = msg->data.size < sizeof(line) - 1 ? msg->data.size : sizeof(line) - 1;
+    memcpy(line, msg->data.data, len);
+    line[len] = '\0';
+
+    if (!run_calib_command(line, calib_reply_buffer, sizeof(calib_reply_buffer))) {
+        return;
+    }
+    if (calib_reply_ready) {
+        calib_reply_message.data.size = strlen(calib_reply_buffer);
+        rcl_ret_t rc = rcl_publish(&calib_reply_publisher, &calib_reply_message, nullptr);
+        (void)rc;
+    }
+}
+
+
 void cmd_vel_callback(const void *msg_in)
 {
     if (msg_in == nullptr) {
@@ -1147,7 +1246,8 @@ void micro_ros_task(void *argument)
     rcl_node_t node;
     RCCHECK(rclc_node_init_default(&node, "pcb_robot_mcu", "", &support));
 
-    // publisher 2개, subscription 1개 (micro-ROS 기본 한도: publisher 2, subscription 2)
+    // publisher 3개(scan, odom, calib_reply), subscription 2개(cmd_vel, calib)
+    // micro-ROS 기본 한도는 publisher 2라 serial 빌드의 app-colcon.meta에서 3으로 올림
     // reliable publisher라야 MTU보다 큰 LaserScan을 여러 조각으로 나눠 보낼 수 있다
     RCCHECK(rclc_publisher_init_default(
         &scan_publisher, &node,
@@ -1167,7 +1267,28 @@ void micro_ros_task(void *argument)
 
     // executor handle 2개: cmd_vel subscription 1 + odom timer 1
     rclc_executor_t executor;
-    RCCHECK(rclc_executor_init(&executor, &support.context, 2, &allocator));
+    // 보정 명령 토픽. 답 publisher는 micro-ROS publisher 한도(serial 빌드는 3, Wi-Fi 빌드는 2)를
+    // 넘으면 만들어지지 않으므로 실패해도 멈추지 않고 답 없이 명령만 받는다
+    calib_message.data.data = calib_buffer;
+    calib_message.data.size = 0;
+    calib_message.data.capacity = sizeof(calib_buffer);
+    calib_reply_message.data.data = calib_reply_buffer;
+    calib_reply_message.data.size = 0;
+    calib_reply_message.data.capacity = sizeof(calib_reply_buffer);
+    RCCHECK(rclc_subscription_init_default(
+        &calib_subscriber, &node,
+        ROSIDL_GET_MSG_TYPE_SUPPORT(std_msgs, msg, String), "calib"));
+    calib_reply_ready = rclc_publisher_init_default(
+        &calib_reply_publisher, &node,
+        ROSIDL_GET_MSG_TYPE_SUPPORT(std_msgs, msg, String), "calib_reply") == RCL_RET_OK;
+    if (!calib_reply_ready) {
+        rcl_reset_error();
+        ESP_LOGW(TAG, "calib_reply publisher not created (publisher limit)");
+    }
+
+    RCCHECK(rclc_executor_init(&executor, &support.context, 3, &allocator));
+    RCCHECK(rclc_executor_add_subscription(
+        &executor, &calib_subscriber, &calib_message, calib_callback, ON_NEW_DATA));
     RCCHECK(rclc_executor_add_subscription(
         &executor, &cmd_vel_subscriber, &cmd_vel_message, cmd_vel_callback, ON_NEW_DATA));
     RCCHECK(rclc_executor_add_timer(&executor, &odom_timer));
@@ -1276,38 +1397,10 @@ size_t serial_read(uxrCustomTransport *transport, uint8_t *buffer, size_t length
 
 void handle_console_line(const char *line)
 {
-    Calib next = calib_snapshot();
-    char reply[220];
-    CalibAction action = apply_calib_command(next, line, reply, sizeof(reply));
-
-    switch (action) {
-    case CalibAction::None:
-        return;
-    case CalibAction::Changed:
-        calib_store(next);
-        break;
-    case CalibAction::ResetPose:
-        pose_reset_request = true;
-        break;
-    case CalibAction::Save: {
-        esp_err_t err = calib_save(next, false);
-        if (err != ESP_OK) {
-            snprintf(reply, sizeof(reply), "save failed: %s", esp_err_to_name(err));
-        }
-        break;
+    char reply[300];
+    if (run_calib_command(line, reply, sizeof(reply))) {
+        printf("calib> %s\n", reply);
     }
-    case CalibAction::Reset: {
-        calib_store(next);
-        esp_err_t err = calib_save(next, true);
-        if (err != ESP_OK) {
-            snprintf(reply, sizeof(reply), "reset failed: %s", esp_err_to_name(err));
-        }
-        break;
-    }
-    default:
-        break;
-    }
-    printf("calib> %s\n", reply);
 }
 
 

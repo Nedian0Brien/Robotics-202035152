@@ -7,6 +7,8 @@
 #   field.sh setwifi   ESP32가 붙을 Wi-Fi(폰 핫스팟)의 이름·비밀번호와 Agent IP(이 노트북)를 sdkconfig에 넣음
 #   field.sh setip     펌웨어 sdkconfig의 Agent IP를 이 노트북 IP로 바꿈 (IP를 주면 그 값)
 #   field.sh flash     펌웨어 main/ 파일을 덮어쓰고 빌드·플래시 (Wi-Fi 설정이 든 sdkconfig는 유지)
+#   field.sh calib <명령>  보정 명령을 /calib 토픽으로 보내고 답을 보여 줌 (Agent가 떠 있어야 함. serial 모드의 보정 방법)
+#                      status(바퀴 count·pose·turn·dist·속도·PWM), show, zero, yaw, deadband, kp, ki, save 등
 #   field.sh monitor   (wifi 모드만) USB 시리얼 모니터. 보정 명령(show, sign, motor, front, yaw, deadband, kp, ki, zero, save)
 #   field.sh check     Agent를 띄워 /scan, /odom이 들어오는지와 주기를 확인
 #   field.sh map       맵핑 실행 (slam_toolbox). 폰 앱(PhoneNav)도 연결됨, PHONE=0이면 폰 연결 없이
@@ -318,6 +320,26 @@ cmd_check() {
 }
 
 
+cmd_calib() {
+    [ $# -gt 0 ] || die "field.sh calib <명령>   예: field.sh calib status, field.sh calib deadband 40"
+    ros_env
+    case "$*" in *"'"*|*'"'*) die "명령에 따옴표를 넣을 수 없음" ;; esac
+    local out=/tmp/field_calib_reply.txt
+    # 답을 먼저 기다리고 있다가 명령을 보냄
+    timeout 8 ros2 topic echo --once /calib_reply --field data > "$out" 2>/dev/null &
+    local echo_pid=$!
+    sleep 1.5
+    timeout 8 ros2 topic pub --once -w 1 /calib std_msgs/msg/String "{data: '$*'}" >/dev/null 2>&1 \
+        || { kill "$echo_pid" 2>/dev/null; die "/calib를 받는 보드가 없음. Agent(field.sh map/nav/check)가 떠 있고 보드가 붙어 있는지 확인"; }
+    wait "$echo_pid" 2>/dev/null || true
+    if [ -s "$out" ]; then
+        sed '/^---$/d' "$out"
+    else
+        echo "  답이 없음 (명령은 보냄)"
+    fi
+}
+
+
 # 폰 앱(PhoneNav) 연결 여부. PHONE=0 field.sh nav 처럼 끌 수 있음
 phone_flag() {
     if [ "${PHONE:-1}" = "1" ]; then
@@ -385,11 +407,12 @@ case "${1:-}" in
     setwifi) cmd_setwifi ;;
     setip) shift; cmd_setip "${1:-}" ;;
     transport) shift; cmd_transport "${1:-}" ;;
+    calib) shift; cmd_calib "$@" ;;
     flash) cmd_flash ;;
     monitor) cmd_monitor ;;
     check) cmd_check ;;
     map) cmd_map ;;
     savemap) cmd_savemap ;;
     nav) cmd_nav ;;
-    *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+    *) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
