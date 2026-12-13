@@ -44,6 +44,9 @@ def generate_launch_description():
             'vx_min': '-0.12',
             'wz_max': '1.0',
             'laser_max_range': '12.0',
+            # 실물은 회전이 느려 10초에 0.5m를 못 채우고 진행 실패가 반복되므로 진행 기준을 낮춤
+            'required_movement_radius': '0.15',
+            'movement_time_allowance': '15.0',
             'bt_navigator.ros__parameters.default_nav_to_pose_bt_xml':
                 PathJoinSubstitution([WS_DIR, 'behavior_trees', [bt_name, '.xml']]),
         },

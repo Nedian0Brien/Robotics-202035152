@@ -471,3 +471,8 @@ loopback_simulator:
     scan_angle_max: 3.1415
     scan_angle_increment: 0.02617
     scan_use_inf: true
+
+# 실물 맵핑(slam:=True)용. 실물 스캔 시각이 늦게 찍혀 map->odom TF를 앞당겨 발행해야 제어기가 TF를 조회할 수 있음
+slam_toolbox:
+  ros__parameters:
+    transform_timeout: 1.0
