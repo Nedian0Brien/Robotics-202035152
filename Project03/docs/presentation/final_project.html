@@ -737,6 +737,17 @@ table.cm .on td:last-child { color: var(--d-accent); }
 .realrow figure { margin: 0; }
 .realrow video, .realrow img { display: block; width: 100%; height: 460px; object-fit: cover; border-radius: 10px; box-shadow: 0 0 0 1px var(--d-line-200); }
 .realrow figcaption { margin-top: 16px; font-size: 26px; color: var(--d-slate-700); }
+.s2r { display: flex; gap: 36px; }
+.s2r-col { width: 552px; flex: none; }
+.s2r-fig { width: 552px; height: 310px; border-radius: 10px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px var(--d-line-200); }
+.s2r-fig img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.s2r h3 { margin: 26px 0 14px; font-size: 34px; font-weight: 700; color: var(--d-ink-900); }
+.s2r dl { margin: 0; display: grid; grid-template-columns: 64px 1fr; row-gap: 14px; column-gap: 12px; }
+.s2r dt { font-size: 22px; font-weight: 700; color: var(--d-slate-400); padding-top: 3px; }
+.s2r dd { margin: 0; font-size: 26px; line-height: 1.42; color: var(--d-slate-700); }
+.s2r dt.les { color: var(--d-accent); }
+.s2r dd.les { font-weight: 650; color: var(--d-ink-900); }
+.cover.thanks .cv-text { top: 400px; }
 .todo { font-size: 30px; font-weight: 600; color: var(--rust); margin-bottom: 36px; }
 .slots { display: grid; gap: 28px; }
 .slots.five { grid-template-columns: repeat(5, 1fr); } .slots.two { grid-template-columns: 1fr 1fr; }
@@ -1127,6 +1138,40 @@ table.cm tbody th, table.cm tbody td { padding-top: 15px; padding-bottom: 15px; 
   </div>
 </section>
 
+<section class="slide " data-title="Sim-to-Real에서 겪은 문제와 교훈" data-kind="실제 로봇">
+  <div class="frame">
+    <div class="rail steps"><span class="">장애물 회피</span><span class="">맵핑</span><span class="">자율주행</span><span class="">실패 복구</span><span class="now">실제 로봇</span><span class="end pg"></span></div>
+    <div class="head"><h2>Sim-to-Real에서 겪은 문제와 교훈</h2></div>
+    <div class="body"><div class="s2r"><div class="s2r-col in dl-1">
+  <div class="s2r-fig"><img src="images/s2r_slam.jpg" alt="벽이 여러 겹으로 그려진 RViz 지도"></div>
+  <h3>SLAM 잔상</h3>
+  <dl><dt>문제</dt><dd>같은 벽이 여러 겹으로 어긋나 그려짐</dd><dt>원인</dt><dd>회전할 때 오도메트리 각도가 틀어져, 새 스캔이 이전 지도와 다른 자리에 겹침</dd><dt class="les">교훈</dt><dd class="les">SLAM 지도는 오도메트리가 정확해야 깨끗하게 쌓임</dd></dl>
+</div><div class="s2r-col in dl-2">
+  <div class="s2r-fig"><svg viewBox="0 -20 552 310" width="552" height="310" font-family="Pretendard Variable, sans-serif"><defs>
+<marker id="s2r-ah-s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7b8990"/></marker>
+<marker id="s2r-ah-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2a6aa6"/></marker>
+<marker id="s2r-ah-r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b5482f"/></marker></defs><rect x="51" y="85" width="22" height="50" rx="5" fill="#33424b"/><rect x="51" y="165" width="22" height="50" rx="5" fill="#33424b"/><rect x="187" y="85" width="22" height="50" rx="5" fill="#33424b"/><rect x="187" y="165" width="22" height="50" rx="5" fill="#33424b"/><rect x="75" y="75" width="110" height="150" rx="10" fill="#fff" stroke="#1a252d" stroke-width="2.5"/><line x1="47" y1="110" x2="21" y2="110" stroke="#b5482f" stroke-width="3" marker-end="url(#s2r-ah-r)"/><line x1="47" y1="190" x2="21" y2="190" stroke="#b5482f" stroke-width="3" marker-end="url(#s2r-ah-r)"/><line x1="213" y1="110" x2="239" y2="110" stroke="#b5482f" stroke-width="3" marker-end="url(#s2r-ah-r)"/><line x1="213" y1="190" x2="239" y2="190" stroke="#b5482f" stroke-width="3" marker-end="url(#s2r-ah-r)"/><line x1="130" y1="150" x2="280" y2="150" stroke="#7b8990" stroke-width="3.5" stroke-dasharray="9 7" marker-end="url(#s2r-ah-s)"/><line x1="130" y1="150" x2="260" y2="75" stroke="#2a6aa6" stroke-width="4" marker-end="url(#s2r-ah-b)"/><circle cx="130" cy="150" r="6" fill="#1a252d"/><text x="294" y="158" font-size="22" fill="#4d5c65">엔코더가 계산한 방향</text><text x="274" y="71" font-size="22" font-weight="700" fill="#2a6aa6">실제 방향</text><text x="130" y="258" font-size="21" fill="#b5482f" text-anchor="middle">바퀴가 옆으로 끌리며 미끄러짐</text></svg></div>
+  <h3>바퀴 미끄러짐과 회전각 오차</h3>
+  <dl><dt>문제</dt><dd>제자리 회전 때 엔코더로 계산한 각도와 실제 회전각이 다름</dd><dt>원인</dt><dd>4륜 로봇은 돌 때 바퀴가 바닥에 옆으로 끌리는데, 엔코더는 바퀴가 돈 양만 셈</dd><dt class="les">교훈</dt><dd class="les">휠 엔코더 오도메트리는 미끄러짐을 알 수 없어 오차가 쌓임 · IMU나 스캔 매칭으로 보정 필요</dd></dl>
+</div><div class="s2r-col in dl-3">
+  <div class="s2r-fig"><img src="images/s2r_usb.jpg" alt="USB 케이블로 노트북과 연결한 로봇"></div>
+  <h3>ESP32 Wi-Fi 접속</h3>
+  <dl><dt>문제</dt><dd>핫스팟 접속이 늦거나 끊겨 micro-ROS 통신이 멈춤 · 결국 USB 케이블로 연결</dd><dt>원인</dt><dd>판단은 노트북이 하므로, 통신이 끊기면 센서 데이터도 속도 명령도 오가지 못함</dd><dt class="les">교훈</dt><dd class="les">현장 네트워크는 믿을 수 없음 · 로봇 위에서 직접 판단하는 온디바이스 AI가 필요함</dd></dl>
+</div></div></div>
+    <div class="concl"><p>실제 로봇에서는 바퀴와 통신을 그대로 믿을 수 없어, 여러 센서로 서로 보정하고 판단을 로봇 위에 두어야 함</p></div>
+  </div>
+</section>
+
+<section class="slide cover thanks cv2 vn" data-title="감사합니다" data-kind="">
+  <img class="cv-floor" src="images/cover_shadow.png" alt="">
+  <svg class="cv-scan" viewBox="0 0 1920 1080"><path d="M1161.3 775.6L1907.7 284.8M1161.3 775.6L1775.2 328.8M1161.3 775.6L1673.7 363.2M1161.3 775.6L1609.5 376.6M1161.3 775.6L1573.1 369.7M1161.3 775.6L1548.8 351.7M1161.3 775.6L1523.3 334.5M1161.3 775.6L1498.1 316.1M1161.3 775.6L1472.8 296.5M1161.3 775.6L1445.7 277.7M1161.3 775.6L1417.9 258.0M1161.3 775.6L1388.9 237.4M1161.3 775.6L1358.5 216.1M1161.3 775.6L1318.6 220.8M1161.3 775.6L1279.4 229.0M1161.3 775.6L1241.8 236.7M1161.3 775.6L1207.2 225.2M1161.3 775.6L1171.1 214.4M1161.3 775.6L1131.5 162.1M1161.3 775.6L1086.3 124.3M1161.3 775.6L1036.3 91.7M1161.3 775.6L973.7 30.3M1161.3 775.6L901.8 -29.6M1161.3 775.6L1923.5 619.7M1161.3 775.6L1910.1 589.4" stroke="#2a6aa6" stroke-opacity=".09" stroke-width="1.4" fill="none"/><g fill="#2a6aa6"><circle cx="1907.7" cy="284.8" r="4.2"/><circle cx="1858.3" cy="301.4" r="4.4"/><circle cx="1815.1" cy="315.5" r="4.5"/><circle cx="1775.2" cy="328.8" r="4.7"/><circle cx="1736.7" cy="342.5" r="4.8"/><circle cx="1704.2" cy="353.1" r="4.9"/><circle cx="1673.7" cy="363.2" r="5.0"/><circle cx="1645.5" cy="372.6" r="5.1"/><circle cx="1619.6" cy="381.2" r="5.1"/><circle cx="1609.5" cy="376.6" r="5.1"/><circle cx="1601.6" cy="370.3" r="5.1"/><circle cx="1580.9" cy="375.9" r="5.1"/><circle cx="1573.1" cy="369.7" r="5.1"/><circle cx="1565.1" cy="363.7" r="5.1"/><circle cx="1557.0" cy="357.7" r="5.1"/><circle cx="1548.8" cy="351.7" r="5.0"/><circle cx="1540.4" cy="345.9" r="5.0"/><circle cx="1531.9" cy="340.2" r="5.0"/><circle cx="1523.3" cy="334.5" r="5.0"/><circle cx="1514.5" cy="328.9" r="4.9"/><circle cx="1507.2" cy="321.5" r="4.9"/><circle cx="1498.1" cy="316.1" r="4.9"/><circle cx="1490.3" cy="308.8" r="4.8"/><circle cx="1481.0" cy="303.6" r="4.8"/><circle cx="1472.8" cy="296.5" r="4.8"/><circle cx="1463.1" cy="291.4" r="4.8"/><circle cx="1454.5" cy="284.5" r="4.7"/><circle cx="1445.7" cy="277.7" r="4.7"/><circle cx="1436.6" cy="271.0" r="4.7"/><circle cx="1427.4" cy="264.5" r="4.6"/><circle cx="1417.9" cy="258.0" r="4.6"/><circle cx="1408.2" cy="251.6" r="4.6"/><circle cx="1398.3" cy="245.4" r="4.5"/><circle cx="1388.9" cy="237.4" r="4.5"/><circle cx="1379.3" cy="229.5" r="4.4"/><circle cx="1368.6" cy="223.6" r="4.4"/><circle cx="1358.5" cy="216.1" r="4.4"/><circle cx="1345.6" cy="215.7" r="4.4"/><circle cx="1331.8" cy="219.1" r="4.4"/><circle cx="1318.6" cy="220.8" r="4.4"/><circle cx="1305.1" cy="224.6" r="4.5"/><circle cx="1292.2" cy="226.7" r="4.5"/><circle cx="1279.4" cy="229.0" r="4.6"/><circle cx="1266.7" cy="231.4" r="4.6"/><circle cx="1254.2" cy="234.0" r="4.6"/><circle cx="1241.8" cy="236.7" r="4.6"/><circle cx="1229.8" cy="237.6" r="4.7"/><circle cx="1218.3" cy="234.4" r="4.7"/><circle cx="1207.2" cy="225.2" r="4.6"/><circle cx="1195.4" cy="220.1" r="4.6"/><circle cx="1183.1" cy="223.3" r="4.6"/><circle cx="1171.1" cy="214.4" r="4.6"/><circle cx="1158.7" cy="205.8" r="4.5"/><circle cx="1145.9" cy="193.5" r="4.5"/><circle cx="1131.5" cy="162.1" r="4.2"/><circle cx="1117.8" cy="159.8" r="4.2"/><circle cx="1103.9" cy="157.5" r="4.2"/><circle cx="1086.3" cy="124.3" r="4.0"/><circle cx="1069.7" cy="110.1" r="3.9"/><circle cx="1052.6" cy="96.4" r="3.8"/><circle cx="1036.3" cy="91.7" r="3.8"/><circle cx="1015.3" cy="65.5" r="3.5"/><circle cx="995.2" cy="48.6" r="3.4"/><circle cx="973.7" cy="30.3" r="3.2"/><circle cx="951.3" cy="11.9" r="3.0"/><circle cx="927.2" cy="-8.6" r="2.8"/><circle cx="901.8" cy="-29.6" r="2.6"/><circle cx="1946.7" cy="637.5" r="6.0"/><circle cx="1932.6" cy="629.0" r="6.0"/><circle cx="1923.5" cy="619.7" r="6.0"/><circle cx="1924.1" cy="608.4" r="5.9"/><circle cx="1924.2" cy="597.2" r="5.9"/><circle cx="1910.1" cy="589.4" r="5.9"/><circle cx="1922.9" cy="574.9" r="5.8"/><circle cx="1959.3" cy="553.2" r="5.7"/></g></svg>
+  <img class="cv-robot" src="images/cover_robot_n.png" alt="LiDAR를 단 4륜 로봇" style="left:849px;top:118px;width:1056px;height:792px">
+  
+  <div class="cv-text ">
+    <h1 class="cv-title in dl-1">감사합니다</h1>
+  </div>
+  <p class="cv-name in dl-3">202035152 박민재</p>
+</section>
 </div><!-- /deck-stage -->
 </div><!-- /deck-viewport -->
 
