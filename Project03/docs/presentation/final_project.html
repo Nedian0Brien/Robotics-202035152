@@ -1045,6 +1045,18 @@ table.cm tbody th, table.cm tbody td { padding-top: 15px; padding-bottom: 15px; 
   </div>
 </section>
 
+<section class="slide " data-title="수정한 BT의 복구 시연" data-kind="실패 복구">
+  <div class="frame">
+    <div class="rail steps"><span class="">장애물 회피</span><span class="">맵핑</span><span class="">자율주행</span><span class="now">실패 복구</span><span class="">실제 로봇</span><span class="end pg"></span></div>
+    <div class="head"><h2>수정한 BT의 복구 시연</h2></div>
+    <div class="body">
+<div class="row gap32 demo sm"><figure class="vcap"><video id="recov" src="videos/deck_recovery.mp4" poster="images/poster_recovery.jpg" muted loop playsinline preload="metadata"></video>
+    <figcaption>위치를 잘못 알면 로봇 주변 costmap의 벽이 지도와 어긋남 → 재측위 뒤 제자리로</figcaption></figure>
+  <div class="side wide"><div class="chap tall"><button type="button" data-video="recov" data-at="0"><span>기본 BT</span><em>같은 실패 반복 후 주행 포기</em></button><button type="button" data-video="recov" data-at="7"><span>수정 BT</span><em>재측위 후 목표 도착</em></button><button type="button" data-video="recov" data-at="20.75"><span>통로 차단</span><em>통로가 열린 뒤 목표 도착</em></button></div></div></div></div>
+    <div class="concl"><p>위치를 잘못 알거나 길이 막혀도, 로봇이 사람 도움 없이 다시 목표까지 감</p></div>
+  </div>
+</section>
+
 <section class="slide " data-title="수정한 Behavior Tree" data-kind="실패 복구">
   <div class="frame">
     <div class="rail steps"><span class="">장애물 회피</span><span class="">맵핑</span><span class="">자율주행</span><span class="now">실패 복구</span><span class="">실제 로봇</span><span class="end pg"></span></div>
@@ -1060,18 +1072,6 @@ table.cm tbody th, table.cm tbody td { padding-top: 15px; padding-bottom: 15px; 
   <div class="btz-text"><div class="bs" data-s="1"><h3><span class="bn">1</span>경로 추종 실패 처리</h3><dl><dt>바꾼 것</dt><dd>앞으로 나아가지 못하는 실패는 그 자리에서 costmap만 비우고 다시 달리지 않고, 바로 복구로 넘김</dd><dt>의도</dt><dd>위치가 틀린 채로 다시 달리면 재측위하기 좋은 출발점을 떠나 엉뚱한 곳으로 감</dd></dl></div><div class="bs" data-s="2"><h3><span class="bn">2</span>복구로 넘길 실패</h3><dl><dt>바꾼 것</dt><dd>출발점이 지도 밖이거나 장애물 안인 경우, 경로가 잘못된 경우를 복구 대상에 더함</dd><dt>의도</dt><dd>원본은 이런 실패에서 복구 없이 바로 주행을 포기함</dd></dl></div><div class="bs" data-s="3"><h3><span class="bn">3</span>실패한 단계에 맞춘 복구</h3><dl><dt>바꾼 것</dt><dd>경로 계획 실패는 바로 전역 재측위. 경로 추종 실패는 재측위 → 후진 → 대기 순으로 단계를 올림. 재측위 없는 제자리 회전과 global costmap 비우기는 뺌</dd><dt>의도</dt><dd>경로 추종 실패는 위치 오류인지 장애물인지 구분할 수 없어 위치부터 다시 찾음. global costmap을 비우면 틀린 위치가 만든 가짜 장애물이 지워져, 틀린 위치에서 도착했다고 믿게 됨</dd></dl></div><div class="bs" data-s="4"><h3><span class="bn">4</span>전역 재측위</h3><dl><dt>바꾼 것</dt><dd>조금 돌아 움직일 수 있는지 확인 → 위치 후보를 지도 전체에 다시 뿌림 → 두 바퀴 돌아 수렴 → costmap 비움</dd><dt>의도</dt><dd>벽에 붙어 돌 수 없을 때 후보를 뿌리면 멀쩡한 위치 추정까지 잃음</dd></dl></div></div><div class="btz-dots"><i data-s="0"></i><i data-s="1"></i><i data-s="2"></i><i data-s="3"></i><i data-s="4"></i><i data-s="5"></i></div>
 </div></div>
     <div class="concl"><p>실패 원인에 맞는 복구를 고르고 위치부터 다시 잡게 하자 주행이 안정됨</p></div>
-  </div>
-</section>
-
-<section class="slide " data-title="수정한 BT의 복구 시연" data-kind="실패 복구">
-  <div class="frame">
-    <div class="rail steps"><span class="">장애물 회피</span><span class="">맵핑</span><span class="">자율주행</span><span class="now">실패 복구</span><span class="">실제 로봇</span><span class="end pg"></span></div>
-    <div class="head"><h2>수정한 BT의 복구 시연</h2></div>
-    <div class="body">
-<div class="row gap32 demo sm"><figure class="vcap"><video id="recov" src="videos/deck_recovery.mp4" poster="images/poster_recovery.jpg" muted loop playsinline preload="metadata"></video>
-    <figcaption>위치를 잘못 알면 로봇 주변 costmap의 벽이 지도와 어긋남 → 재측위 뒤 제자리로</figcaption></figure>
-  <div class="side wide"><div class="chap tall"><button type="button" data-video="recov" data-at="0"><span>기본 BT</span><em>같은 실패 반복 후 주행 포기</em></button><button type="button" data-video="recov" data-at="7"><span>수정 BT</span><em>재측위 후 목표 도착</em></button><button type="button" data-video="recov" data-at="20.75"><span>통로 차단</span><em>통로가 열린 뒤 목표 도착</em></button></div></div></div></div>
-    <div class="concl"><p>위치를 잘못 알거나 길이 막혀도, 로봇이 사람 도움 없이 다시 목표까지 감</p></div>
   </div>
 </section>
 
