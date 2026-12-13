@@ -2,7 +2,7 @@
 - 팀: 202035152 박민재, 202138150 홍사훈
 - 작성자: 202035152 박민재
 
-> 수업에서 배운 장애물 회피, SLAM, Nav2 자율주행, Behavior Tree를 하나의 패키지(final_project)로 묶고, Gazebo에서 검증한 자율주행 파이프라인을 ESP32 기반 PCB 로봇에 연결했습니다. Gazebo가 만들던 /scan, /odom, TF를 ESP32 펌웨어와 PC 노드가 대신 만들도록 설계해, 시뮬레이션에서 쓰던 Nav2를 실제 로봇에서 그대로 실행했습니다.
+> 수업에서 배운 장애물 회피, SLAM, Nav2 자율주행, Behavior Tree를 패키지 하나(final_project)로 묶었습니다. Gazebo에서 검증한 자율주행을 ESP32 기반 PCB 로봇에서도 실행했습니다.
 
 <p align="center"><img src="docs/images/robot.jpg" width="45%"></p>
 
