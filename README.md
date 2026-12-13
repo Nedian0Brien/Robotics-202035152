@@ -57,6 +57,12 @@ flowchart LR
 - 실제 로봇에서 SLAM으로 지도를 그리며 Nav2 Goal로 자율주행
 - 발표 자료: [Project03/docs/final_project.pdf](Project03/docs/final_project.pdf)
 
+<p align="center">
+<a href="Project03/docs/final_project.pdf"><img src="Project03/docs/images/slide_01_cover.jpg" width="32%"></a>
+<a href="Project03/docs/final_project.pdf"><img src="Project03/docs/images/slide_05_narrow_nav.jpg" width="32%"></a>
+<a href="Project03/docs/final_project.pdf"><img src="Project03/docs/images/slide_09_bt_recovery.jpg" width="32%"></a>
+</p>
+
 ### [프로젝트 #2 Behavior Tree](Project03/README.md#5-프로젝트-2-behavior-tree)
 
 <p align="center">
