@@ -18,7 +18,7 @@ def generate_launch_description():
 
     # 1) micro-ROS Agent: ESP32와 ROS 2를 잇는 다리
     #    - ESP32가 /scan, /odom을 보내고 /cmd_vel을 받음
-    #    - transport:=serial이면 USB 시리얼(921600bps), udp면 Wi-Fi UDP 8888. 펌웨어 빌드와 맞춰야 함
+    #    - transport:=serial이면 USB 시리얼(460800bps), udp면 Wi-Fi UDP 8888. 펌웨어 빌드와 맞춰야 함
     def agent_if(transport):
         return IfCondition(AndSubstitution(
             LaunchConfiguration('agent'),
@@ -27,7 +27,7 @@ def generate_launch_description():
     agent_serial = Node(
         package='micro_ros_agent',
         executable='micro_ros_agent',
-        arguments=['serial', '--dev', LaunchConfiguration('device'), '-b', '921600'],
+        arguments=['serial', '--dev', LaunchConfiguration('device'), '-b', '460800'],
         output='screen',
         condition=agent_if('serial'),
     )

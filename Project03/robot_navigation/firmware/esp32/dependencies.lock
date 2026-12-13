@@ -2,7 +2,7 @@ dependencies:
   idf:
     source:
       type: idf
-    version: 5.5.1
+    version: 5.5.5
   micro-ros/micro_ros_espidf_component:
     component_hash: 389f0c0ebe97c30717076d49609eb29770220a3518f558fecfd0c915071f8efe
     dependencies:

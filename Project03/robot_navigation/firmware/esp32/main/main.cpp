@@ -1362,8 +1362,8 @@ void console_init()
 
 
 #if USE_SERIAL_TRANSPORT
-// USB 시리얼 micro-ROS 전송. LaserScan 한 바퀴가 1.5KB라 115200bps로는 모자라 921600bps로 올린다
-constexpr int SERIAL_TRANSPORT_BAUD = 921600;
+// USB 시리얼 micro-ROS 전송. LaserScan 한 바퀴가 1.5KB라 115200bps로는 모자라 460800bps로 올린다
+constexpr int SERIAL_TRANSPORT_BAUD = 460800;
 
 bool serial_open(uxrCustomTransport *transport)
 {

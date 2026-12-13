@@ -35,8 +35,8 @@ constexpr Calib CALIB_DEFAULT = {
     {1, 1, 1, 1},   // wheel_sign
     {1, 1},         // motor_sign
     180,            // lidar_front_deg (강사 lidar_check 코드: Front 180)
-    1.0f,           // yaw_scale
-    0,              // pwm_deadband
+    3.1f,           // yaw_scale (제자리 회전 때 바퀴 미끄러짐 보정, 스캔 회전각과 맞춘 값)
+    110,            // pwm_deadband (바닥 마찰을 이기는 최소 출력)
     300.0f,         // speed_kp
     600.0f,         // speed_ki
 };
@@ -60,7 +60,7 @@ inline void format_calib(const Calib &c, char *out, size_t n)
 inline const char *calib_help()
 {
     return "commands: show | sign FL|RL|FR|RR 1|-1 | motor L|R 1|-1 | front 0-359 | "
-           "yaw 0.5-1.5 | deadband 0-150 | kp 0-2000 | ki 0-5000 | zero | save | reset";
+           "yaw 0.5-4.0 | deadband 0-150 | kp 0-2000 | ki 0-5000 | zero | save | reset";
 }
 
 
@@ -208,7 +208,7 @@ inline CalibAction apply_calib_command(Calib &c, const char *line, char *reply, 
         ok = parse_int(a1, 0, 359, c.lidar_front_deg);
     }
     else if (strcmp(cmd, "yaw") == 0) {
-        ok = parse_float(a1, 0.5f, 1.5f, c.yaw_scale);
+        ok = parse_float(a1, 0.5f, 4.0f, c.yaw_scale);
     }
     else if (strcmp(cmd, "deadband") == 0) {
         ok = parse_int(a1, 0, 150, c.pwm_deadband);
