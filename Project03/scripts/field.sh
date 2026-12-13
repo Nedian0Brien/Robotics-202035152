@@ -2,10 +2,12 @@
 # 실습 노트북에서 실물 PCB 로봇 주행을 준비하고 실행하는 명령 모음
 #
 #   field.sh sync      저장소를 받아 final_project 패키지·지도·BT·RViz 설정을 작업 공간에 두고 빌드
+#   field.sh transport serial|wifi
+#                      ESP32와 노트북을 잇는 방식 선택. serial은 USB 케이블(기본), wifi는 UDP. 바꾼 뒤 field.sh flash
 #   field.sh setwifi   ESP32가 붙을 Wi-Fi(폰 핫스팟)의 이름·비밀번호와 Agent IP(이 노트북)를 sdkconfig에 넣음
 #   field.sh setip     펌웨어 sdkconfig의 Agent IP를 이 노트북 IP로 바꿈 (IP를 주면 그 값)
 #   field.sh flash     펌웨어 main/ 파일을 덮어쓰고 빌드·플래시 (Wi-Fi 설정이 든 sdkconfig는 유지)
-#   field.sh monitor   USB 시리얼 모니터. 보정 명령(show, sign, motor, front, yaw, deadband, kp, ki, zero, save)
+#   field.sh monitor   (wifi 모드만) USB 시리얼 모니터. 보정 명령(show, sign, motor, front, yaw, deadband, kp, ki, zero, save)
 #   field.sh check     Agent를 띄워 /scan, /odom이 들어오는지와 주기를 확인
 #   field.sh map       맵핑 실행 (slam_toolbox). 폰 앱(PhoneNav)도 연결됨, PHONE=0이면 폰 연결 없이
 #   field.sh savemap   맵핑 중인 지도를 final_map으로 저장하고 저장소 사본에도 복사
@@ -70,6 +72,18 @@ copy_in() {
     echo "  $to"
 }
 
+# 지금 펌웨어 설정의 전송 방식: serial(USB) 또는 udp(Wi-Fi)
+transport_mode() {
+    if grep -q '^CONFIG_MICRO_ROS_ESP_UART_TRANSPORT=y' "$FW/sdkconfig" 2>/dev/null; then echo serial; else echo udp; fi
+}
+
+# 시리얼 모드에서 Agent가 USB 포트를 쥐고 있으면 플래시가 섞이므로 먼저 끄게 함
+port_free() {
+    local p=$1 pids
+    pids=$(fuser "$p" 2>/dev/null || true)
+    [ -z "$pids" ] || die "$p 를 다른 프로그램(PID$pids)이 쓰는 중. 맵핑·주행·Agent를 끈 뒤 다시"
+}
+
 agent_ip() { grep -E '^CONFIG_MICRO_ROS_AGENT_IP=' "$FW/sdkconfig" | cut -d'"' -f2 || true; }
 # ESP32가 Wi-Fi로 붙으므로 Wi-Fi 인터페이스의 주소를 먼저 씀. 유선 랜이 기본 경로여도 그 주소를 고르지 않음.
 # Wi-Fi 주소가 없으면 기본 경로 주소, 그다음 hostname -I (Tailscale·Docker 주소를 피하려고 마지막에 둠)
@@ -129,6 +143,36 @@ cmd_sync() {
 }
 
 
+cmd_transport() {
+    local mode=${1:-}
+    [ -f "$FW/sdkconfig" ] || die "sdkconfig가 없음: $FW/sdkconfig"
+    case "$mode" in
+        serial)
+            [ "$(transport_mode)" = serial ] && { echo "이미 serial"; return 0; }
+            # Wi-Fi 항목은 serial 빌드에서 sdkconfig에서 빠지므로 따로 보관했다가 wifi로 돌아갈 때 되살림
+            cp "$FW/sdkconfig" "$FW/sdkconfig.wifi"
+            sed -i 's/^CONFIG_MICRO_ROS_ESP_NETIF_WLAN=y/# CONFIG_MICRO_ROS_ESP_NETIF_WLAN is not set/; s/^# CONFIG_MICRO_ROS_ESP_UART_TRANSPORT is not set/CONFIG_MICRO_ROS_ESP_UART_TRANSPORT=y/' "$FW/sdkconfig"
+            cp "$SRC/firmware/esp32/app-colcon.meta.serial" "$FW/app-colcon.meta"
+            ;;
+        wifi)
+            [ "$(transport_mode)" = udp ] && { echo "이미 wifi"; return 0; }
+            backup "$FW/sdkconfig"
+            if [ -f "$FW/sdkconfig.wifi" ]; then
+                cp "$FW/sdkconfig.wifi" "$FW/sdkconfig"
+            else
+                sed -i 's/^CONFIG_MICRO_ROS_ESP_UART_TRANSPORT=y/# CONFIG_MICRO_ROS_ESP_UART_TRANSPORT is not set/; s/^# CONFIG_MICRO_ROS_ESP_NETIF_WLAN is not set/CONFIG_MICRO_ROS_ESP_NETIF_WLAN=y/' "$FW/sdkconfig"
+                echo "  sdkconfig.wifi가 없어 Wi-Fi 이름·비밀번호를 다시 넣어야 함: field.sh setwifi"
+            fi
+            rm -f "$FW/app-colcon.meta"
+            ;;
+        *) die "field.sh transport serial|wifi (지금: $(transport_mode))" ;;
+    esac
+    say "micro-ROS 라이브러리를 새 전송 방식으로 다시 빌드하도록 지움 (다음 flash가 몇 분 더 걸림)"
+    idf "idf.py clean-microros" >/dev/null
+    echo "전송 방식 -> $mode. field.sh flash로 올림"
+}
+
+
 cmd_setwifi() {
     [ -f "$FW/sdkconfig" ] || die "sdkconfig가 없음: $FW/sdkconfig"
     local ssid pass ip
@@ -184,23 +228,29 @@ cmd_flash() {
         echo "  !! 콘솔이 UART0이 아님(CONFIG_ESP_CONSOLE_UART_NUM=${console:-없음}). 보정 명령을 받지 못함"
     fi
 
-    local aip mip
-    aip=$(agent_ip)
-    mip=$(my_ip || true)
-    echo "  sdkconfig Agent IP: $aip / 이 노트북 IP: ${mip:-?}"
-    if [ -n "$mip" ] && [ "$aip" != "$mip" ]; then
-        echo "  !! 두 IP가 다름. 같은 Wi-Fi라면 field.sh setip 후 다시 flash"
+    if [ "$(transport_mode)" = udp ]; then
+        local aip mip
+        aip=$(agent_ip)
+        mip=$(my_ip || true)
+        echo "  sdkconfig Agent IP: $aip / 이 노트북 IP: ${mip:-?}"
+        if [ -n "$mip" ] && [ "$aip" != "$mip" ]; then
+            echo "  !! 두 IP가 다름. 같은 Wi-Fi라면 field.sh setip 후 다시 flash"
+        fi
+    else
+        echo "  전송 방식: USB 시리얼 (보정 콘솔 없음)"
     fi
 
     say "빌드·플래시"
     local p
     p=$(port)
+    port_free "$p"
     idf "idf.py build && idf.py -p '$p' flash"
-    echo "완료. 보정은 field.sh monitor, 연결 확인은 field.sh check"
+    echo "완료. 연결 확인은 field.sh check"
 }
 
 
 cmd_monitor() {
+    [ "$(transport_mode)" = udp ] || die "serial 모드에서는 USB 시리얼을 micro-ROS가 써서 보정 콘솔이 없음. 보정하려면 field.sh transport wifi 후 flash"
     local p
     p=$(port)
     cat <<'EOF'
@@ -224,23 +274,33 @@ EOF
 cmd_check() {
     ros_env
     local started=""
-    if ! pgrep -f "micro_ros_agent udp4" >/dev/null; then
+    if [ "$(transport_mode)" = serial ]; then
+        if ! pgrep -f "micro_ros_agent serial" >/dev/null; then
+            local p
+            p=$(port)
+            say "Agent 시작 (USB 시리얼 $p, 921600bps)"
+            setsid ros2 run micro_ros_agent micro_ros_agent serial --dev "$p" -b 921600 > /tmp/field_agent.log 2>&1 < /dev/null &
+            started=$!
+            echo "  로그: /tmp/field_agent.log. 보드는 접속에 실패하면 3초 뒤 스스로 재부팅해 다시 붙음"
+        fi
+    elif ! pgrep -f "micro_ros_agent udp4" >/dev/null; then
         say "Agent 시작 (UDP 8888)"
         setsid ros2 run micro_ros_agent micro_ros_agent udp4 --port 8888 > /tmp/field_agent.log 2>&1 < /dev/null &
         started=$!
-        echo "  로그: /tmp/field_agent.log. 보드가 이미 켜져 있었다면 리셋 버튼을 누름"
+        echo "  로그: /tmp/field_agent.log. 보드는 접속에 실패하면 3초 뒤 스스로 재부팅해 다시 붙음"
     fi
 
     say "/scan, /odom 기다리는 중 (최대 40초)"
     local ok=""
-    for _ in $(seq 1 20); do
-        local topics
-        topics=$(ros2 topic list 2>/dev/null || true)
-        if grep -q '^/odom$' <<<"$topics" && grep -q '^/scan$' <<<"$topics"; then
+    # topic list는 꺼진 Agent의 토픽도 한동안 보여 주므로 실제 메시지가 오는지로 판단
+    local t0=$SECONDS
+    while [ $((SECONDS - t0)) -lt 40 ]; do
+        if timeout 3 ros2 topic echo --once /odom >/dev/null 2>&1 \
+            && timeout 3 ros2 topic echo --once /scan >/dev/null 2>&1; then
             ok=1
             break
         fi
-        sleep 2
+        sleep 1
     done
     if [ -z "$ok" ]; then
         echo "  !! 토픽이 안 보임. Agent 로그와 보드 Wi-Fi·Agent IP(field.sh monitor)를 확인"
@@ -269,12 +329,28 @@ phone_flag() {
 }
 
 
+# 런치의 Agent를 펌웨어 전송 방식에 맞춤
+launch_transport() {
+    if [ "$(transport_mode)" = serial ]; then
+        local p
+        p=$(port)
+        port_free "$p"
+        echo "transport:=serial device:=$p"
+    else
+        echo "transport:=udp"
+    fi
+}
+
+
 cmd_map() {
     say "맵핑: RViz나 폰(탐색 모드)으로 로봇을 움직여 지도를 채운 뒤 다른 터미널에서 field.sh savemap"
     ros_env
     local phone
     phone=$(phone_flag)
-    ros2 launch final_project full_navigation.launch.py slam:=True phone:="$phone"
+    local targs
+    targs=$(launch_transport)
+    # shellcheck disable=SC2086
+    ros2 launch final_project full_navigation.launch.py slam:=True phone:="$phone" $targs
 }
 
 
@@ -297,7 +373,10 @@ cmd_nav() {
     ros_env
     local phone
     phone=$(phone_flag)
-    ros2 launch final_project full_navigation.launch.py phone:="$phone"
+    local targs
+    targs=$(launch_transport)
+    # shellcheck disable=SC2086
+    ros2 launch final_project full_navigation.launch.py phone:="$phone" $targs
 }
 
 
@@ -305,11 +384,12 @@ case "${1:-}" in
     sync) cmd_sync ;;
     setwifi) cmd_setwifi ;;
     setip) shift; cmd_setip "${1:-}" ;;
+    transport) shift; cmd_transport "${1:-}" ;;
     flash) cmd_flash ;;
     monitor) cmd_monitor ;;
     check) cmd_check ;;
     map) cmd_map ;;
     savemap) cmd_savemap ;;
     nav) cmd_nav ;;
-    *) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+    *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

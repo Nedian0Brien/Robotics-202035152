@@ -5,7 +5,7 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import AndSubstitution, EqualsSubstitution, LaunchConfiguration
 from launch_ros.actions import Node
 
 
@@ -16,14 +16,27 @@ WS_DIR = os.path.expanduser('~/robot_navigation/colcon_ws')
 def generate_launch_description():
     launch_dir = os.path.join(get_package_share_directory('final_project'), 'launch')
 
-    # 1) micro-ROS Agent(UDP): ESP32와 ROS 2를 잇는 다리
+    # 1) micro-ROS Agent: ESP32와 ROS 2를 잇는 다리
     #    - ESP32가 /scan, /odom을 보내고 /cmd_vel을 받음
-    agent = Node(
+    #    - transport:=serial이면 USB 시리얼(921600bps), udp면 Wi-Fi UDP 8888. 펌웨어 빌드와 맞춰야 함
+    def agent_if(transport):
+        return IfCondition(AndSubstitution(
+            LaunchConfiguration('agent'),
+            EqualsSubstitution(LaunchConfiguration('transport'), transport)))
+
+    agent_serial = Node(
+        package='micro_ros_agent',
+        executable='micro_ros_agent',
+        arguments=['serial', '--dev', LaunchConfiguration('device'), '-b', '921600'],
+        output='screen',
+        condition=agent_if('serial'),
+    )
+    agent_udp = Node(
         package='micro_ros_agent',
         executable='micro_ros_agent',
         arguments=['udp4', '--port', '8888'],
         output='screen',
-        condition=IfCondition(LaunchConfiguration('agent')),
+        condition=agent_if('udp'),
     )
 
     # 2) URDF -> static TF (base_footprint -> base_link -> base_scan 등)
@@ -72,9 +85,12 @@ def generate_launch_description():
         DeclareLaunchArgument('slam', default_value='False'),
         DeclareLaunchArgument('bt', default_value=''),
         DeclareLaunchArgument('agent', default_value='true'),
+        DeclareLaunchArgument('transport', default_value='serial'),
+        DeclareLaunchArgument('device', default_value='/dev/ttyUSB0'),
         DeclareLaunchArgument('rviz', default_value='true'),
         DeclareLaunchArgument('phone', default_value='false'),
-        agent,
+        agent_serial,
+        agent_udp,
         robot_state_publisher,
         odom_tf,
         nav2,

@@ -21,7 +21,14 @@
 #include "nvs.h"
 #include "nvs_flash.h"
 
+// micro-ROS 전송 방식: Wi-Fi(UDP) 또는 USB 시리얼(UART0). sdkconfig의 network interface 선택을 따른다
+#if defined(CONFIG_MICRO_ROS_ESP_UART_TRANSPORT)
+#define USE_SERIAL_TRANSPORT 1
+#include <rmw_microros/custom_transport.h>
+#else
+#define USE_SERIAL_TRANSPORT 0
 #include <uros_network_interfaces.h>
+#endif
 
 #include <rcl/rcl.h>
 #include <rclc/rclc.h>
@@ -1119,7 +1126,7 @@ void micro_ros_task(void *argument)
     RCCHECK(rcl_init_options_init(&init_options, allocator));
     RCCHECK(rcl_init_options_set_domain_id(&init_options, ROS_DOMAIN_ID));
 
-#ifdef CONFIG_MICRO_ROS_ESP_XRCE_DDS_MIDDLEWARE
+#if !USE_SERIAL_TRANSPORT
     rmw_init_options_t *rmw_options = rcl_init_options_get_rmw_init_options(&init_options);
     RCCHECK(rmw_uros_options_set_udp_address(
         CONFIG_MICRO_ROS_AGENT_IP, CONFIG_MICRO_ROS_AGENT_PORT, rmw_options));
@@ -1171,6 +1178,8 @@ void micro_ros_task(void *argument)
 
     int64_t last_sync_us = esp_timer_get_time();
     int64_t last_report_us = last_sync_us;
+    int64_t last_ping_us = last_sync_us;
+    int ping_failures = 0;
 
     while (true) {
         // cmd_vel 수신과 odom timer 처리
@@ -1185,6 +1194,18 @@ void micro_ros_task(void *argument)
         if (now - last_sync_us > TIME_SYNC_PERIOD_US) {
             last_sync_us = now;
             rmw_uros_sync_session(100);
+        }
+
+        // Agent가 꺼졌다 켜지면 예전 세션으로는 다시 붙지 않으므로, 연속 3번(약 6초) 응답이 없으면
+        // 재부팅해 새 세션을 연다. 모터는 cmd_vel이 끊기면 control_task가 이미 멈춘다
+        if (now - last_ping_us > 2 * 1000000LL) {
+            last_ping_us = now;
+            if (rmw_uros_ping_agent(200, 1) == RMW_RET_OK) {
+                ping_failures = 0;
+            } else if (++ping_failures >= 3) {
+                ESP_LOGE(TAG, "agent lost, restart");
+                esp_restart();
+            }
         }
 
         // publish 실패가 있으면 10초마다 알림 (LaserScan이 너무 크면 여기서 드러남)
@@ -1209,13 +1230,48 @@ void micro_ros_task(void *argument)
 /**
  * @brief UART0(USB 시리얼)에 드라이버를 올려 idf.py monitor 입력을 읽을 수 있게 한다.
  *
- * micro-ROS는 Wi-Fi(UDP)로 통신하므로 USB 시리얼은 로그와 보정 명령에만 쓴다.
+ * Wi-Fi 모드에서는 USB 시리얼을 로그와 보정 명령에 쓰고,
+ * 시리얼 모드에서는 이 드라이버를 micro-ROS 전송이 그대로 이어 쓴다.
  */
 void console_init()
 {
-    ESP_ERROR_CHECK(uart_driver_install(UART_NUM_0, 512, 0, 0, nullptr, 0));
+    ESP_ERROR_CHECK(uart_driver_install(UART_NUM_0, 1024, 0, 0, nullptr, 0));
     uart_vfs_dev_use_driver(UART_NUM_0);
 }
+
+
+#if USE_SERIAL_TRANSPORT
+// USB 시리얼 micro-ROS 전송. LaserScan 한 바퀴가 1.5KB라 115200bps로는 모자라 921600bps로 올린다
+constexpr int SERIAL_TRANSPORT_BAUD = 921600;
+
+bool serial_open(uxrCustomTransport *transport)
+{
+    (void)transport;
+    return uart_set_baudrate(UART_NUM_0, SERIAL_TRANSPORT_BAUD) == ESP_OK;
+}
+
+bool serial_close(uxrCustomTransport *transport)
+{
+    (void)transport;
+    return true;
+}
+
+size_t serial_write(uxrCustomTransport *transport, const uint8_t *buffer, size_t length, uint8_t *error)
+{
+    (void)transport;
+    (void)error;
+    int written = uart_write_bytes(UART_NUM_0, buffer, length);
+    return written < 0 ? 0 : static_cast<size_t>(written);
+}
+
+size_t serial_read(uxrCustomTransport *transport, uint8_t *buffer, size_t length, int timeout, uint8_t *error)
+{
+    (void)transport;
+    (void)error;
+    int read = uart_read_bytes(UART_NUM_0, buffer, length, pdMS_TO_TICKS(timeout));
+    return read < 0 ? 0 : static_cast<size_t>(read);
+}
+#endif
 
 
 void handle_console_line(const char *line)
@@ -1258,7 +1314,7 @@ void handle_console_line(const char *line)
 /**
  * @brief 한 줄씩 받아 보정 명령으로 처리한다. 입력이 없는 동안은 Blocked.
  */
-void console_task(void *argument)
+[[maybe_unused]] void console_task(void *argument)
 {
     (void)argument;
     char line[64];
@@ -1297,6 +1353,11 @@ void console_task(void *argument)
 
 extern "C" void app_main(void)
 {
+#if USE_SERIAL_TRANSPORT
+    // USB 시리얼을 micro-ROS가 쓰므로 로그가 섞이지 않게 끈다
+    esp_log_level_set("*", ESP_LOG_NONE);
+#endif
+
     // 모터는 가장 먼저 정지 상태로 초기화
     motor_init();
 
@@ -1326,6 +1387,11 @@ extern "C" void app_main(void)
         lidar_task, "lidar_task",
         LIDAR_TASK_STACK, nullptr, LIDAR_TASK_PRIO, nullptr, SENSOR_CORE);
 
+#if USE_SERIAL_TRANSPORT
+    // 보정 콘솔 없이 USB 시리얼을 micro-ROS 전송으로 연결 (보정은 Wi-Fi 빌드에서)
+    rmw_uros_set_custom_transport(
+        true, nullptr, serial_open, serial_close, serial_write, serial_read);
+#else
     xTaskCreate(
         console_task, "console_task",
         CONSOLE_TASK_STACK, nullptr, CONSOLE_TASK_PRIO, nullptr);
@@ -1334,6 +1400,7 @@ extern "C" void app_main(void)
     ESP_ERROR_CHECK(uros_network_interface_initialize());
     // 절전 모드에서는 수신이 비콘 주기에 묶여 지연이 커지므로 끈다
     ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
+#endif
 
     xTaskCreate(
         micro_ros_task, "micro_ros_task",
