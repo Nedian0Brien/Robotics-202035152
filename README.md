@@ -6,10 +6,7 @@
 
 > 임베디드 기초에서 출발해 ROS2, SLAM, Nav2, Behavior Tree를 차례로 익히고, ESP32 기반 4륜 로봇에서 Gazebo와 같은 자율주행 파이프라인을 실행했습니다.
 
-<p align="center">
-<img src="Project03/docs/images/robot.jpg" height="250">
-<img src="Project03/docs/images/poster_p3_narrow_tour.jpg" height="250">
-</p>
+<p align="center"><a href="Project03/README.md"><img src="Project03/docs/images/slide_01_cover.jpg" width="100%"></a></p>
 
 ## 과정 흐름
 
@@ -58,8 +55,8 @@ flowchart LR
 - 발표 자료: [Project03/docs/final_project.pdf](Project03/docs/final_project.pdf)
 
 <p align="center">
-<a href="Project03/docs/final_project.pdf"><img src="Project03/docs/images/slide_01_cover.jpg" width="32%"></a>
 <a href="Project03/docs/final_project.pdf"><img src="Project03/docs/images/slide_05_narrow_nav.jpg" width="32%"></a>
+<a href="Project03/docs/final_project.pdf"><img src="Project03/docs/images/slide_07_costmap_resolution.jpg" width="32%"></a>
 <a href="Project03/docs/final_project.pdf"><img src="Project03/docs/images/slide_09_bt_recovery.jpg" width="32%"></a>
 </p>
 
