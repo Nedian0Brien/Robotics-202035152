@@ -24,9 +24,9 @@ flowchart LR
     R1[ROS2 통신<br>Topic · Service] --> R2[Gazebo · TF] --> R3[SLAM · AMCL<br>센서 퓨전] --> R4[Nav2 · Costmap<br>MPPI] --> P2[프로젝트 #2<br>BT 실패 복구]
   end
   F[최종 프로젝트<br>실물 자율주행]
-  E2 -.-> R1
-  P1 --> F
-  P2 --> F
+  LOW -- micro-ROS --- HIGH
+  LOW --> F
+  HIGH --> F
   classDef low fill:#eef3f1,stroke:#5b7d72,color:#24332e
   classDef high fill:#eef0f6,stroke:#5d6a8c,color:#262c3d
   classDef proj fill:#ffffff,stroke:#3d4450,stroke-width:2px,color:#1d2128
