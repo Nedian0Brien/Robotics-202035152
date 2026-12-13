@@ -17,7 +17,7 @@
 flowchart LR
   subgraph LOW[저수준 제어 · ESP32]
     direction TB
-    E1[임베디드 기초<br>GPIO · ADC · PWM] --> E2[센서 통신<br>IMU · LiDAR] --> P1[프로젝트 #1<br>장애물 회피]
+    E1[임베디드 기초<br>GPIO · PWM] --> E2[센서 통신<br>IMU · LiDAR] --> P1[프로젝트 #1<br>장애물 회피]
   end
   subgraph HIGH[고수준 판단 · ROS2]
     direction TB
