@@ -323,20 +323,36 @@ cmd_check() {
 cmd_calib() {
     [ $# -gt 0 ] || die "field.sh calib <명령>   예: field.sh calib status, field.sh calib deadband 40"
     ros_env
-    case "$*" in *"'"*|*'"'*) die "명령에 따옴표를 넣을 수 없음" ;; esac
-    local out=/tmp/field_calib_reply.txt
-    # 답을 먼저 기다리고 있다가 명령을 보냄
-    timeout 8 ros2 topic echo --once /calib_reply --field data > "$out" 2>/dev/null &
-    local echo_pid=$!
-    sleep 1.5
-    timeout 8 ros2 topic pub --once -w 1 /calib std_msgs/msg/String "{data: '$*'}" >/dev/null 2>&1 \
-        || { kill "$echo_pid" 2>/dev/null; die "/calib를 받는 보드가 없음. Agent(field.sh map/nav/check)가 떠 있고 보드가 붙어 있는지 확인"; }
-    wait "$echo_pid" 2>/dev/null || true
-    if [ -s "$out" ]; then
-        sed '/^---$/d' "$out"
-    else
-        echo "  답이 없음 (명령은 보냄)"
-    fi
+    # 답(/calib_reply)을 먼저 구독해 둔 뒤 명령을 보내고 3초까지 기다림
+    python3 - "$*" <<'EOF'
+import sys, time
+import rclpy
+from rclpy.node import Node
+from std_msgs.msg import String
+
+rclpy.init()
+node = Node('field_calib')
+reply = {'data': None}
+pub = node.create_publisher(String, 'calib', 10)
+node.create_subscription(String, 'calib_reply', lambda m: reply.__setitem__('data', m.data), 10)
+
+def spin(seconds):
+    end = time.time() + seconds
+    while time.time() < end:
+        rclpy.spin_once(node, timeout_sec=0.05)
+
+start = time.time()
+while pub.get_subscription_count() == 0 and time.time() - start < 5:
+    spin(0.1)
+if pub.get_subscription_count() == 0:
+    sys.exit('/calib를 받는 보드가 없음. Agent(field.sh map/nav/check)가 떠 있고 보드가 붙어 있는지 확인')
+spin(1.0)
+pub.publish(String(data=sys.argv[1]))
+start = time.time()
+while reply['data'] is None and time.time() - start < 3:
+    spin(0.05)
+print(reply['data'] if reply['data'] is not None else '  답이 없음 (명령은 보냄)')
+EOF
 }
 
 
