@@ -17,7 +17,7 @@
 set -euo pipefail
 
 REPO_URL=${REPO_URL:-https://github.com/Nedian0Brien/Robotics-202035152.git}
-BRANCH=${BRANCH:-feat/final-project}
+BRANCH=${BRANCH:-main}
 REPO_DIR=${REPO_DIR:-$HOME/Robotics-202035152}
 WS=${WS:-$HOME/robot_navigation/colcon_ws}
 FW=${FW:-$HOME/robot_navigation/firmware/esp32}
@@ -30,7 +30,7 @@ say() { printf '\n== %s\n' "$*"; }
 die() { printf '\n!! %s\n' "$*" >&2; exit 1; }
 
 # ROS 명령은 이 스크립트를 실행한 터미널의 환경(.bashrc의 ROS_DOMAIN_ID, RMW, PATH)을 그대로 쓴다.
-# SSH로 돌릴 때는 바깥에서 한 번만 감싼다: ssh -t edu 'bash -ic "~/Robotics-202035152/Project03/scripts/field.sh sync"'
+# SSH로 돌릴 때는 바깥에서 한 번만 감싼다: ssh -t edu 'bash -ic "~/Robotics-202035152/Project03/robot_navigation/scripts/field.sh sync"'
 ros_env() {
     [ -n "${ROS_DISTRO:-}" ] || die "ROS 환경이 없음. ROS를 설정한 터미널(.bashrc)에서 실행"
     if [ -f "$WS/install/setup.bash" ]; then
@@ -154,7 +154,7 @@ cmd_transport() {
             # Wi-Fi 항목은 serial 빌드에서 sdkconfig에서 빠지므로 따로 보관했다가 wifi로 돌아갈 때 되살림
             cp "$FW/sdkconfig" "$FW/sdkconfig.wifi"
             sed -i 's/^CONFIG_MICRO_ROS_ESP_NETIF_WLAN=y/# CONFIG_MICRO_ROS_ESP_NETIF_WLAN is not set/; s/^# CONFIG_MICRO_ROS_ESP_UART_TRANSPORT is not set/CONFIG_MICRO_ROS_ESP_UART_TRANSPORT=y/' "$FW/sdkconfig"
-            cp "$SRC/firmware/esp32/app-colcon.meta.serial" "$FW/app-colcon.meta"
+            cp "$SRC/firmware/esp32/app-colcon.meta" "$FW/app-colcon.meta"
             ;;
         wifi)
             [ "$(transport_mode)" = udp ] && { echo "이미 wifi"; return 0; }
@@ -280,8 +280,8 @@ cmd_check() {
         if ! pgrep -f "micro_ros_agent serial" >/dev/null; then
             local p
             p=$(port)
-            say "Agent 시작 (USB 시리얼 $p, 921600bps)"
-            setsid ros2 run micro_ros_agent micro_ros_agent serial --dev "$p" -b 921600 > /tmp/field_agent.log 2>&1 < /dev/null &
+            say "Agent 시작 (USB 시리얼 $p, 460800bps)"
+            setsid ros2 run micro_ros_agent micro_ros_agent serial --dev "$p" -b 460800 > /tmp/field_agent.log 2>&1 < /dev/null &
             started=$!
             echo "  로그: /tmp/field_agent.log. 보드는 접속에 실패하면 3초 뒤 스스로 재부팅해 다시 붙음"
         fi
