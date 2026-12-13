@@ -71,10 +71,16 @@ copy_in() {
 }
 
 agent_ip() { grep -E '^CONFIG_MICRO_ROS_AGENT_IP=' "$FW/sdkconfig" | cut -d'"' -f2 || true; }
-# 기본 경로(Wi-Fi)로 나가는 주소. Tailscale·Docker 주소를 고르지 않도록 hostname -I보다 먼저 씀
+# ESP32가 Wi-Fi로 붙으므로 Wi-Fi 인터페이스의 주소를 먼저 씀. 유선 랜이 기본 경로여도 그 주소를 고르지 않음.
+# Wi-Fi 주소가 없으면 기본 경로 주소, 그다음 hostname -I (Tailscale·Docker 주소를 피하려고 마지막에 둠)
 my_ip() {
-    local ip
-    ip=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1)}' || true)
+    local ip="" dev
+    for dev in /sys/class/net/*; do
+        [ -d "$dev/wireless" ] || continue
+        ip=$(ip -4 -o addr show dev "$(basename "$dev")" 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -1)
+        [ -n "$ip" ] && break
+    done
+    [ -n "$ip" ] || ip=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1)}' || true)
     [ -n "$ip" ] || ip=$(hostname -I 2>/dev/null | awk '{print $1}' || true)
     echo "$ip"
 }
