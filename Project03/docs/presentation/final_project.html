@@ -733,6 +733,10 @@ table.cm .on td:last-child { color: var(--d-accent); }
 .score span { display: block; margin-top: 10px; font-size: 26px; color: var(--d-slate-500); }
 .why { margin-top: 48px; font-size: 32px; font-weight: 600; }
 
+.realrow { display: flex; gap: 36px; align-items: flex-start; }
+.realrow figure { margin: 0; }
+.realrow video, .realrow img { display: block; width: 100%; height: 460px; object-fit: cover; border-radius: 10px; box-shadow: 0 0 0 1px var(--d-line-200); }
+.realrow figcaption { margin-top: 16px; font-size: 26px; color: var(--d-slate-700); }
 .todo { font-size: 30px; font-weight: 600; color: var(--rust); margin-bottom: 36px; }
 .slots { display: grid; gap: 28px; }
 .slots.five { grid-template-columns: repeat(5, 1fr); } .slots.two { grid-template-columns: 1fr 1fr; }
@@ -1112,8 +1116,14 @@ table.cm tbody th, table.cm tbody td { padding-top: 15px; padding-bottom: 15px; 
   <div class="frame">
     <div class="rail steps"><span class="">장애물 회피</span><span class="">맵핑</span><span class="">자율주행</span><span class="">실패 복구</span><span class="now">실제 로봇</span><span class="end pg"></span></div>
     <div class="head"><h2>실제 로봇 시연</h2></div>
-    <div class="body"><p class="todo">12월 13일 실물 주행 후 추가</p><div class="slots two"><div>맵핑 영상</div><div>자율주행 영상</div></div></div>
-    <div class="concl pending"><p>실물 주행 후 추가</p></div>
+    <div class="body">
+<div class="realrow">
+  <figure class="in dl-1" style="width:818px"><video id="realnav" src="videos/deck_real_nav.mp4" poster="images/poster_real_nav.jpg" muted loop playsinline preload="metadata"></video>
+    <figcaption>RViz에서 목표를 주면 지도를 그리며 주행 · 2배속</figcaption></figure>
+  <figure class="in dl-2" style="width:874px"><img src="images/real_map_photo.jpg" alt="실제 로봇과 RViz 지도">
+    <figcaption>ESP32 로봇이 보낸 스캔과 오도메트리로 그린 지도</figcaption></figure>
+</div></div>
+    <div class="concl"><p>Gazebo 자리에 ESP32 로봇을 넣어도 같은 Nav2가 실제 스캔과 오도메트리로 지도를 그리며 움직임</p></div>
   </div>
 </section>
 
