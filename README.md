@@ -8,7 +8,7 @@
 
 <p align="center">
 <img src="Project03/docs/images/robot.jpg" height="250">
-<img src="Project03/docs/images/poster_p5_real_robot.jpg" height="250">
+<img src="Project03/docs/images/poster_p3_narrow_tour.jpg" height="250">
 </p>
 
 ## 과정 흐름
@@ -48,7 +48,7 @@ flowchart LR
 ### [최종 프로젝트](Project03/README.md)
 
 <p align="center">
-<a href="Project03/README.md"><img src="Project03/docs/images/p5_ros2_mcu_pipeline.jpg" width="80%"></a>
+<a href="Project03/README.md"><img src="Project03/docs/images/p5_real_robot_map_photo.jpg" width="80%"></a>
 </p>
 
 - 장애물 회피, SLAM, Nav2, Behavior Tree를 ROS2 패키지 final_project 하나로 통합
