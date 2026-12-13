@@ -828,6 +828,38 @@ table.cm tbody th, table.cm tbody td { padding-top: 15px; padding-bottom: 15px; 
 .res { margin-top: 24px; }
 
 
+/* 8장: BT 줌 */
+.btz { position: relative; height: 640px; }
+.btz-view { position: absolute; left: 0; top: 0; width: 1140px; height: 640px; overflow: hidden; border-radius: 12px; background: #252532; }
+.btz-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.btz-world > * { position: absolute; max-width: none; max-height: none; }
+.btz-sub { opacity: 0; transition: opacity .6s ease; }
+.btz[data-step="4"] .btz-sub { opacity: 1; }
+.btz .dim, .btz .ol, .btz .badge, .btz .sublink { opacity: 0; transition: opacity .5s ease; }
+.btz[data-step="0"] .dim.s0, .btz[data-step="1"] .dim.s1, .btz[data-step="2"] .dim.s2, .btz[data-step="3"] .dim.s3,
+.btz[data-step="4"] .dim.s4, .btz[data-step="5"] .dim.s5 { opacity: 1; }
+.btz[data-step="1"] .ol.n1, .btz[data-step="2"] .ol.n2, .btz[data-step="3"] .ol.n3, .btz[data-step="4"] .ol.n4,
+.btz[data-step="0"] .ol, .btz[data-step="5"] .ol { opacity: 1; }
+.btz[data-step="0"] .badge, .btz[data-step="5"] .badge { opacity: 1; }
+.btz[data-step="0"] .ol.sub, .btz[data-step="5"] .ol.sub { opacity: 0; }
+.btz[data-step="4"] .sublink { opacity: 1; }
+.btz-text { position: absolute; left: 1184px; top: 0; right: 0; bottom: 0; }
+.btz .bs { position: absolute; inset: 0 0 40px; opacity: 0; transform: translateY(10px); transition: opacity .4s ease, transform .4s ease; pointer-events: none; }
+.btz .bs.on { opacity: 1; transform: none; transition-delay: .25s; }
+.btz h3 { display: flex; align-items: center; gap: 16px; margin: 0 0 30px; font-size: 38px; font-weight: 750; line-height: 1.25; color: var(--d-ink-900); }
+.btz .bn { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--d-accent); color: #fff; font-size: 24px; font-weight: 800; }
+.btz dl { margin: 0; }
+.btz dt { margin: 0 0 8px; font-size: 23px; font-weight: 700; color: var(--d-accent); }
+.btz dd { margin: 0 0 30px; font-size: 27px; line-height: 1.5; color: var(--d-slate-700); }
+.btz-ov { position: absolute; left: 0; right: 0; top: 520px; display: grid; grid-template-columns: 330px repeat(4, 1fr); gap: 28px; align-items: center;
+  opacity: 0; transform: translateY(8px); transition: opacity .35s ease, transform .35s ease; pointer-events: none; }
+.btz[data-step="0"] .btz-ov, .btz[data-step="5"] .btz-ov { opacity: 1; transform: none; transition-delay: .3s; }
+.btz-ov p { margin: 0; font-size: 28px; font-weight: 750; line-height: 1.3; color: var(--d-ink-900); }
+.btz-ov span { display: flex; align-items: center; gap: 14px; font-size: 26px; font-weight: 600; line-height: 1.3; color: var(--d-ink-900); }
+.btz-dots { position: absolute; right: 0; bottom: 4px; display: flex; gap: 12px; }
+.btz-dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--d-line-200); transition: background .3s; }
+.btz-dots i.on { background: var(--d-accent); }
+
 /* ── 표지 후보 공통 ── */
 .slide.cover { background: #eef2f3; color: var(--d-ink-900); overflow: hidden; }
 .cover .cv-text { position: absolute; left: 110px; top: 300px; width: 740px; }
@@ -939,10 +971,10 @@ table.cm tbody th, table.cm tbody td { padding-top: 15px; padding-bottom: 15px; 
   </div>
 </section>
 
-<section class="slide " data-title="주행 실패 재현" data-kind="실패 복구">
+<section class="slide " data-title="잘못된 초기 위치일 때 Nav2 기본 BT의 주행 실패" data-kind="실패 복구">
   <div class="frame">
     <div class="rail steps"><span class="">장애물 회피</span><span class="">맵핑</span><span class="">자율주행</span><span class="now">실패 복구</span><span class="">실제 로봇</span><span class="end pg"></span></div>
-    <div class="head"><h2>주행 실패 재현</h2></div>
+    <div class="head"><h2>잘못된 초기 위치일 때 Nav2 기본 BT의 주행 실패</h2></div>
     <div class="body">
 <div class="row gap84"><div class="mapbox in dl-1"><svg viewBox="0 0 690 683" style="width:690px;height:683px" role="img"><marker id="m11" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0.8 L9 5 L0 9.2 Z" fill="#b5482f"/></marker><image href="images/map_custom.png" width="690" height="682.8" style="image-rendering:pixelated"/><circle cx="543.8" cy="197.2" r="35.9" fill="none" stroke="#1a252d" stroke-width="3"/><circle cx="543.8" cy="197.2" r="6" fill="#1a252d"/><text x="543.8" y="149.3" font-size="25" fill="#1a252d" font-weight="700" text-anchor="middle" >목표</text><path d="M341.4 341.0 L349.9 343.1 L343.7 349.7 L355.3 349.2 L364.8 348.0 L377.6 347.6 L393.7 347.7 L409.1 347.7 L422.3 347.6 L436.1 346.9 L450.2 345.9 L464.9 344.6 L480.0 343.7 L495.2 343.6 L510.2 345.1 L525.4 348.7 L538.3 354.9 L550.8 364.7 L556.7 371.0 L562.1 378.3 L567.8 387.5 L572.8 397.8 L577.4 409.1 L581.3 420.0 L585.1 432.5 L588.5 445.5 L591.7 459.0 L593.8 471.5 L595.6 485.3 L596.4 499.4 L596.3 512.2 L595.1 525.5 L593.0 538.5 L589.8 551.0 L586.5 561.3 L582.3 572.7 L578.3 582.8 L574.1 592.1 L570.1 600.9 L566.2 608.8 L559.2 622.0 L552.9 632.2 L547.8 639.5" fill="none" stroke="#b5482f" stroke-width="5" stroke-linejoin="round" marker-end="url(#m11)"/><circle cx="342.6" cy="341.0" r="15.1" fill="#1a252d"/><text x="320.6" y="383.0" font-size="25" fill="#1a252d" font-weight="700" text-anchor="middle" >실제 출발</text><circle cx="198.8" cy="513.5" r="15.1" fill="#fff" stroke="#b5482f" stroke-width="4"/><path d="M198.8 498.4 v-30" stroke="#b5482f" stroke-width="4"/><text x="198.8" y="559.5" font-size="25" fill="#1a252d" font-weight="700" text-anchor="middle" >잘못 지정한 위치</text><text x="587.8" y="625.5" font-size="25" fill="#1a252d" font-weight="700" text-anchor="start" >도착 보고</text><text x="587.8" y="660.5" font-size="25" fill="#1a252d" font-weight="700" text-anchor="start" >지점</text></svg></div>
   <div class="stack in dl-2" style="width:950px">
@@ -960,9 +992,15 @@ table.cm tbody th, table.cm tbody td { padding-top: 15px; padding-bottom: 15px; 
     <div class="rail steps"><span class="">장애물 회피</span><span class="">맵핑</span><span class="">자율주행</span><span class="now">실패 복구</span><span class="">실제 로봇</span><span class="end pg"></span></div>
     <div class="head"><h2>수정한 Behavior Tree</h2></div>
     <div class="body">
-<div class="in dl-1" style="height:648px"><div class="abs fit"><img src="images/bt_full.png" alt="수정한 Behavior Tree 전체" style="left:0;top:0;width:1728px;height:535px;border-radius:10px">
-  <svg viewBox="0 0 1728 700" style="left:0;top:0;width:1728px;height:700px;overflow:visible" role="img"><polygon points="18,132 558,132 558,338 653,338 653,391 490,391 490,460 18,460" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><polygon points="385,343 514,343 514,387 385,387" fill="none" stroke="#7cbcf5" stroke-width="4" stroke-linejoin="round"/><polygon points="896,275 1025,275 1025,317 896,317" fill="none" stroke="#7cbcf5" stroke-width="4" stroke-linejoin="round"/><polygon points="1030,275 1159,275 1159,317 1030,317" fill="none" stroke="#7cbcf5" stroke-width="4" stroke-linejoin="round"/><polygon points="1006,340 1257,340 1257,272 1350,272 1350,340 1708,340 1708,527 1006,527" fill="none" stroke="#7cbcf5" stroke-width="4" stroke-linejoin="round"/><path d="M40 462 V572" stroke="#1a252d" stroke-width="2.5"/><circle cx="40" cy="462" r="5" fill="#1a252d"/><text x="38.0" y="608.0" font-size="29" fill="#1a252d" font-weight="700" text-anchor="start" >주행</text><text x="38.0" y="646.0" font-size="25" fill="#4d5c65" font-weight="500" text-anchor="start" >주기적으로 경로 재계획</text><path d="M452 389 V572" stroke="#2a6aa6" stroke-width="2.5"/><circle cx="452" cy="389" r="5" fill="#2a6aa6"/><text x="450.0" y="608.0" font-size="29" fill="#2a6aa6" font-weight="700" text-anchor="start" >복구로 넘길 오류</text><text x="450.0" y="646.0" font-size="25" fill="#4d5c65" font-weight="500" text-anchor="start" >경로 계획·추종 실패 종류 추가</text><path d="M1050 529 V572" stroke="#2a6aa6" stroke-width="2.5"/><circle cx="1050" cy="529" r="5" fill="#2a6aa6"/><text x="1048.0" y="608.0" font-size="29" fill="#2a6aa6" font-weight="700" text-anchor="start" >실패한 단계에 맞춘 복구</text><text x="1048.0" y="646.0" font-size="25" fill="#4d5c65" font-weight="500" text-anchor="start" >재측위를 가장 먼저 실행</text><rect x="1390" y="28" width="22" height="22" fill="none" stroke="#7cbcf5" stroke-width="4"/><text x="1424.0" y="48.0" font-size="25" fill="#fff" font-weight="600" text-anchor="start" >변경한 노드</text><rect x="1570" y="28" width="22" height="22" fill="none" stroke="#fff" stroke-width="3"/><text x="1604.0" y="48.0" font-size="25" fill="#fff" font-weight="600" text-anchor="start" >주행</text></svg>
-</div></div></div>
+<div class="btz in dl-1" data-cams='[[1728, 534, 0.4496, 1728, 486], [1035, 700, 1.0847, 1140, 640], [1725, 521, 0.8837, 1140, 640], [2714, 798, 0.8125, 1140, 640], [2675, 1142, 0.9078, 1140, 640], [1728, 534, 0.4496, 1728, 486]]'>
+  <div class="btz-view"><div class="btz-world" style="width:3456px;height:1500px">
+    <img src="images/bt_full.png" alt="수정한 Behavior Tree 전체" style="left:0;top:0;width:3456px;height:1069px">
+    <img class="btz-sub" src="images/bt_reloc.png" alt="GlobalRelocalize 하위 트리" style="left:2123px;top:1139px;width:1116px;height:324px">
+    <svg viewBox="0 0 3456 1500" style="left:0;top:0;width:3456px;height:1500px"><path class="dim s1" d="M0,0H3456V1500H0ZM773,688H1028V771H773Z" fill="#1c1d27" fill-opacity=".62" fill-rule="evenodd"/><path class="dim s2" d="M0,0H3456V1500H0ZM1791,550H2049V633H1791ZM2061,550H2317V633H2061Z" fill="#1c1d27" fill-opacity=".62" fill-rule="evenodd"/><path class="dim s3" d="M0,0H3456V1500H0ZM2522,550H2691V633H2522ZM1998,670H3428V1067H1998Z" fill="#1c1d27" fill-opacity=".62" fill-rule="evenodd"/><path class="dim s4" d="M0,0H3456V1500H0ZM2288,826H2544V910H2288ZM2556,826H2805V910H2556ZM2107,1123H3255V1479H2107Z" fill="#1c1d27" fill-opacity=".62" fill-rule="evenodd"/><path class="dim s0" d="M0,0H3456V1500H0ZM773,688H1028V771H773ZM1791,550H2049V633H1791ZM2061,550H2317V633H2061ZM2522,550H2691V633H2522ZM1998,670H3428V1067H1998ZM2288,826H2544V910H2288ZM2556,826H2805V910H2556Z" fill="#1c1d27" fill-opacity=".62" fill-rule="evenodd"/><path class="dim s5" d="M0,0H3456V1500H0ZM773,688H1028V771H773ZM1791,550H2049V633H1791ZM2061,550H2317V633H2061ZM2522,550H2691V633H2522ZM1998,670H3428V1067H1998ZM2288,826H2544V910H2288ZM2556,826H2805V910H2556Z" fill="#1c1d27" fill-opacity=".62" fill-rule="evenodd"/><rect class="ol n1" x="773" y="688" width="255" height="83" rx="10" fill="none" stroke="#7cbcf5" stroke-width="3" vector-effect="non-scaling-stroke"/><rect class="ol n2" x="1791" y="550" width="257" height="83" rx="10" fill="none" stroke="#7cbcf5" stroke-width="3" vector-effect="non-scaling-stroke"/><rect class="ol n2" x="2061" y="550" width="256" height="83" rx="10" fill="none" stroke="#7cbcf5" stroke-width="3" vector-effect="non-scaling-stroke"/><rect class="ol n3" x="2522" y="550" width="169" height="83" rx="10" fill="none" stroke="#7cbcf5" stroke-width="3" vector-effect="non-scaling-stroke"/><rect class="ol n3" x="1998" y="670" width="1430" height="397" rx="10" fill="none" stroke="#7cbcf5" stroke-width="3" vector-effect="non-scaling-stroke"/><rect class="ol n4" x="2288" y="826" width="256" height="83" rx="10" fill="none" stroke="#7cbcf5" stroke-width="3" vector-effect="non-scaling-stroke"/><rect class="ol n4" x="2556" y="826" width="249" height="83" rx="10" fill="none" stroke="#7cbcf5" stroke-width="3" vector-effect="non-scaling-stroke"/><rect class="ol n4 sub" x="2107" y="1123" width="1148" height="356" rx="10" fill="none" stroke="#7cbcf5" stroke-width="3" vector-effect="non-scaling-stroke"/><path class="sublink" d="M2415,908V1135M2681,908V945H2415" fill="none" stroke="#7cbcf5" stroke-width="2.5" stroke-dasharray="7 6" vector-effect="non-scaling-stroke"/><g class="badge"><circle cx="773" cy="688" r="46" fill="#2a6aa6" stroke="#fff" stroke-width="5"/><text x="773" y="707" font-size="56" font-weight="800" fill="#fff" text-anchor="middle">1</text></g><g class="badge"><circle cx="1791" cy="550" r="46" fill="#2a6aa6" stroke="#fff" stroke-width="5"/><text x="1791" y="569" font-size="56" font-weight="800" fill="#fff" text-anchor="middle">2</text></g><g class="badge"><circle cx="1998" cy="670" r="46" fill="#2a6aa6" stroke="#fff" stroke-width="5"/><text x="1998" y="689" font-size="56" font-weight="800" fill="#fff" text-anchor="middle">3</text></g><g class="badge"><circle cx="2288" cy="826" r="46" fill="#2a6aa6" stroke="#fff" stroke-width="5"/><text x="2288" y="845" font-size="56" font-weight="800" fill="#fff" text-anchor="middle">4</text></g></svg>
+  </div></div>
+  <div class="btz-ov"><p>주행은 그대로,<br>판단과 복구를 바꿈</p><span><b class="bn">1</b>경로 추종 실패 처리</span><span><b class="bn">2</b>복구로 넘길 실패</span><span><b class="bn">3</b>실패한 단계에 맞춘 복구</span><span><b class="bn">4</b>전역 재측위</span></div>
+  <div class="btz-text"><div class="bs" data-s="1"><h3><span class="bn">1</span>경로 추종 실패 처리</h3><dl><dt>바꾼 것</dt><dd>앞으로 나아가지 못하는 실패는 그 자리에서 costmap만 비우고 다시 달리지 않고, 바로 복구로 넘김</dd><dt>의도</dt><dd>위치가 틀린 채로 다시 달리면 재측위하기 좋은 출발점을 떠나 엉뚱한 곳으로 감</dd></dl></div><div class="bs" data-s="2"><h3><span class="bn">2</span>복구로 넘길 실패</h3><dl><dt>바꾼 것</dt><dd>출발점이 지도 밖이거나 장애물 안인 경우, 경로가 잘못된 경우를 복구 대상에 더함</dd><dt>의도</dt><dd>원본은 이런 실패에서 복구 없이 바로 주행을 포기함</dd></dl></div><div class="bs" data-s="3"><h3><span class="bn">3</span>실패한 단계에 맞춘 복구</h3><dl><dt>바꾼 것</dt><dd>경로 계획 실패는 바로 전역 재측위. 경로 추종 실패는 재측위 → 후진 → 대기 순으로 단계를 올림. 재측위 없는 제자리 회전과 global costmap 비우기는 뺌</dd><dt>의도</dt><dd>경로 추종 실패는 위치 오류인지 장애물인지 구분할 수 없어 위치부터 다시 찾음. global costmap을 비우면 틀린 위치가 만든 가짜 장애물이 지워져, 틀린 위치에서 도착했다고 믿게 됨</dd></dl></div><div class="bs" data-s="4"><h3><span class="bn">4</span>전역 재측위</h3><dl><dt>바꾼 것</dt><dd>조금 돌아 움직일 수 있는지 확인 → 위치 후보를 지도 전체에 다시 뿌림 → 두 바퀴 돌아 수렴 → costmap 비움</dd><dt>의도</dt><dd>벽에 붙어 돌 수 없을 때 후보를 뿌리면 멀쩡한 위치 추정까지 잃음</dd></dl></div></div><div class="btz-dots"><i data-s="0"></i><i data-s="1"></i><i data-s="2"></i><i data-s="3"></i><i data-s="4"></i><i data-s="5"></i></div>
+</div></div>
     <div class="concl"><p>실패 원인에 맞는 복구를 고르고 위치부터 다시 잡게 하자 주행이 안정됨</p></div>
   </div>
 </section>
@@ -1436,6 +1474,66 @@ window.deck = new Deck();
       chapters.forEach((b) => b.classList.toggle('on', b === now && !navigator.webdriver));
     });
   });
+})();
+
+/* 8장: 바꾼 곳으로 줌인하고 빠져나옴. 넘기기 키가 이 장의 단계를 먼저 넘김 */
+(() => {
+  const root = document.querySelector('.btz'); if (!root) return;
+  const slide = root.closest('.slide'), world = root.querySelector('.btz-world');
+  const view = root.querySelector('.btz-view'), CAMS = JSON.parse(root.dataset.cams), LAST = CAMS.length - 1, VW = 1140;
+  let step = 0, cam = null, raf = 0;
+  const put = (c) => { cam = c; view.style.width = c[3] + 'px'; view.style.height = c[4] + 'px';
+    world.style.transform = `translate(${c[3] / 2 - c[0] * c[2]}px, ${c[4] / 2 - c[1] * c[2]}px) scale(${c[2]})`; };
+  function path(a, b, rho = 1.4) {  // 화면 중심과 배율을 잇는 확대·축소 경로 (van Wijk & Nuij)
+    const w0 = VW / a[2], w1 = VW / b[2], dx = b[0] - a[0], dy = b[1] - a[1], d2 = dx * dx + dy * dy, d1 = Math.sqrt(d2), r2 = rho * rho;
+    let f, S;
+    if (d1 < 1e-6) { S = Math.log(w1 / w0) / rho; f = (t) => [a[0], a[1], VW / (w0 * Math.exp(rho * t * S))]; }
+    else {
+      const b0 = (w1 * w1 - w0 * w0 + r2 * r2 * d2) / (2 * w0 * r2 * d1), b1 = (w1 * w1 - w0 * w0 - r2 * r2 * d2) / (2 * w1 * r2 * d1);
+      const q0 = Math.log(Math.sqrt(b0 * b0 + 1) - b0), q1 = Math.log(Math.sqrt(b1 * b1 + 1) - b1);
+      S = (q1 - q0) / rho;
+      f = (t) => { const s = t * S, c0 = Math.cosh(q0), u = w0 / (r2 * d1) * (c0 * Math.tanh(rho * s + q0) - Math.sinh(q0));
+        return [a[0] + u * dx, a[1] + u * dy, VW / (w0 * c0 / Math.cosh(rho * s + q0))]; };
+    }
+    return { f, ms: Math.max(700, Math.min(1500, Math.abs(S) * 520)) };
+  }
+  const ease = (t) => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  function fly(to, instant) {
+    cancelAnimationFrame(raf);
+    if (instant || !cam || matchMedia('(prefers-reduced-motion: reduce)').matches) { world.style.willChange = ''; put(to); return; }
+    const p = path(cam, to), t0 = performance.now();
+    world.style.willChange = 'transform';
+    const from = cam, lerp = (a, b, u) => a + (b - a) * u;
+    const tick = (now) => { const t = Math.min(1, (now - t0) / p.ms), e = ease(t), c = p.f(e);
+      put(t >= 1 ? to : [c[0], c[1], c[2], lerp(from[3], to[3], e), lerp(from[4], to[4], e)]);
+      if (t < 1) raf = requestAnimationFrame(tick); else world.style.willChange = ''; };
+    raf = requestAnimationFrame(tick);
+  }
+  function set(n, instant) {
+    step = Math.max(0, Math.min(LAST, n));
+    root.dataset.step = step;
+    root.querySelectorAll('.bs').forEach((e) => e.classList.toggle('on', +e.dataset.s === step));
+    root.querySelectorAll('.btz-dots i').forEach((e) => e.classList.toggle('on', +e.dataset.s === step));
+    fly(CAMS[step], instant);
+  }
+  set(0, true);
+  let was = false, lastIdx = 0;
+  const slides = [...document.querySelectorAll('#deckStage > .slide')], me = slides.indexOf(slide);
+  new MutationObserver(() => {
+    const on = slide.classList.contains('active');
+    if (on && !was) set(lastIdx > me ? LAST : 0, true);
+    was = on;
+    const a = slides.findIndex((s) => s.classList.contains('active')); if (a >= 0 && a !== me) lastIdx = a;
+  }).observe(document.getElementById('deckStage'), { subtree: true, attributes: true, attributeFilter: ['class'] });
+  const hook = () => {
+    const d = window.deck; if (!d || !d.next) return setTimeout(hook, 50);
+    const next = d.next.bind(d), prev = d.prev.bind(d);
+    const here = () => slide.classList.contains('active') && !document.body.classList.contains('de-editing');
+    d.next = () => (here() && step < LAST) ? set(step + 1) : next();
+    d.prev = () => (here() && step > 0) ? set(step - 1) : prev();
+  };
+  hook();
+  window.btzStep = (n) => set(n, true);
 })();
 </script>
 
