@@ -1,0 +1,24 @@
+#!/bin/bash
+# USB가 빠졌다 다시 꽂혀도 Agent가 새 포트로 바로 붙도록 감시
+source /opt/ros/jazzy/setup.bash
+source ~/robot_navigation/colcon_ws/install/setup.bash
+DEV=${1:-/dev/ttyUSB0}
+AGENT=~/robot_navigation/colcon_ws/install/micro_ros_agent/lib/micro_ros_agent/micro_ros_agent
+while true; do
+    while [ ! -e "$DEV" ]; do sleep 0.2; done
+    sleep 0.3
+    echo "$(date +%T) port up, reset board, start agent"
+    # 보드가 배터리로 켜져 있으면 예전 세션을 계속 써서 새 Agent에 붙지 않으므로 리셋해 새 세션을 열게 한다
+    python3 -c "import serial,time; s=serial.Serial(\"$DEV\",115200); s.dtr=False; s.rts=True; time.sleep(0.15); s.rts=False; s.close()" 2>/dev/null
+    "$AGENT" serial --dev "$DEV" -b 460800 &
+    pid=$!
+    while kill -0 $pid 2>/dev/null; do
+        sleep 0.3
+        if [ ! -e "$DEV" ] || ls -l /proc/$pid/fd 2>/dev/null | grep -q "ttyUSB.*(deleted)"; then
+            echo "$(date +%T) port lost, stop agent"
+            kill $pid 2>/dev/null; sleep 0.5; kill -9 $pid 2>/dev/null
+            break
+        fi
+    done
+    wait $pid 2>/dev/null
+done

@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# ROS 환경과 섞이지 않은 깨끗한 셸에서 ESP-IDF 활성화
+# 설치된 activate 스크립트 경로를 찾아 사용
+ACT="$(find "$HOME/.espressif" -type f -name 'activate_idf_v5.5.5.sh' 2>/dev/null | head -1)"
+[ -z "$ACT" ] && ACT="$(find "$HOME/.espressif" -type f -name 'activate_idf_v*.sh' 2>/dev/null | sort | tail -1)"
+if [ -z "$ACT" ]; then echo "idfsh: ~/.espressif 아래에 activate_idf_*.sh가 없습니다. ESP-IDF를 먼저 설치하세요." >&2; exit 1; fi
+if [ "$#" -gt 0 ]; then CMD="$*"; else CMD='exec bash --noprofile --norc'; fi
+env -i \
+HOME="$HOME" \
+USER="$USER" \
+TERM="${TERM:-xterm-256color}" \
+DISPLAY="${DISPLAY:-}" \
+XAUTHORITY="${XAUTHORITY:-}" \
+PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+ACT="$ACT" CMD="$CMD" \
+bash --noprofile --norc -c '
+    source "$ACT"
+    export PATH="$IDF_PATH/tools:$PATH"
+    export PATH="$HOME/.local/bin:$PATH"
+    eval "$CMD"
+'

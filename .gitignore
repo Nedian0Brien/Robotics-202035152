@@ -16,3 +16,10 @@ log/
 
 # 에이전트 작업 기록
 .sitrep/
+
+# 맥 pixi 환경
+.pixi/
+
+# ESP-IDF 빌드 결과와 내려받은 컴포넌트
+managed_components/
+sdkconfig.old
